@@ -1,0 +1,193 @@
+import "server-only";
+import { query, queryOne } from "./db";
+import { sortCapture } from "./ai";
+import { firstUrl, unfurl } from "./unfurl";
+
+export type Chunk = {
+  id: string;
+  raw: string;
+  title: string | null;
+  summary: string | null;
+  kind: string;
+  tags: string[];
+  items: { text: string; done: boolean }[];
+  due_at: string | null;
+  remind_status: string | null;
+  url: string | null;
+  link_title: string | null;
+  link_image: string | null;
+  source: string;
+  status: "processing" | "ready" | "failed";
+  done: boolean;
+  pos_x: number | null;
+  pos_y: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
+
+const COLS = `id, raw, title, summary, kind, tags, items, due_at, remind_status, url, link_title, link_image,
+  source, status, done, pos_x, pos_y, created_at, updated_at`;
+
+function normalize(row: Record<string, unknown>): Chunk {
+  const r = row as Chunk & { items: unknown; due_at: unknown; created_at: unknown; updated_at: unknown };
+  const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? null : String(v));
+  return {
+    ...r,
+    items: typeof r.items === "string" ? JSON.parse(r.items) : ((r.items as Chunk["items"]) ?? []),
+    tags: r.tags ?? [],
+    due_at: iso(r.due_at),
+    created_at: iso(r.created_at)!,
+    updated_at: iso(r.updated_at)!,
+  };
+}
+
+export async function listChunks(userId: string): Promise<{ chunks: Chunk[]; links: ChunkLink[] }> {
+  const rows = await query(`select ${COLS} from chunks where user_id = $1 order by created_at desc limit 2000`, [userId]);
+  const links = await query<ChunkLink>(`select a, b, reason, created_by from chunk_links where user_id = $1`, [userId]);
+  return { chunks: rows.map(normalize), links };
+}
+
+export async function getChunk(userId: string, id: string): Promise<Chunk | null> {
+  const row = await queryOne(`select ${COLS} from chunks where user_id = $1 and id = $2`, [userId, id]);
+  return row ? normalize(row) : null;
+}
+
+/** Saves the raw capture immediately, then sorts it in the background. */
+export async function createChunk(userId: string, raw: string, source: string): Promise<Chunk> {
+  const text = raw.trim().slice(0, 10_000);
+  const row = await queryOne(
+    `insert into chunks (user_id, raw, source, url) values ($1, $2, $3, $4) returning ${COLS}`,
+    [userId, text, source, firstUrl(text)],
+  );
+  const chunk = normalize(row!);
+  void processChunk(userId, chunk.id).catch((err) => console.error("[mindchunk] process failed", err));
+  return chunk;
+}
+
+const inFlight = new Map<string, Promise<Chunk | null>>();
+
+/** Runs AI sorting + link unfurling for one chunk. Safe to call twice; concurrent calls share work. */
+export function processChunk(userId: string, id: string): Promise<Chunk | null> {
+  const existing = inFlight.get(id);
+  if (existing) return existing;
+  const job = runProcess(userId, id).finally(() => inFlight.delete(id));
+  inFlight.set(id, job);
+  return job;
+}
+
+async function runProcess(userId: string, id: string): Promise<Chunk | null> {
+  const chunk = await getChunk(userId, id);
+  if (!chunk) return null;
+
+  try {
+    const user = await queryOne<{ timezone: string }>(`select timezone from users where id = $1`, [userId]);
+    const tagRows = await query<{ tag: string }>(
+      `select tag from (select unnest(tags) as tag from chunks where user_id = $1 and id <> $2) t
+        group by tag order by count(*) desc limit 40`,
+      [userId, id],
+    );
+    const recent = await query<{ id: string; title: string }>(
+      `select id, coalesce(title, left(raw, 60)) as title from chunks
+        where user_id = $1 and id <> $2 and status = 'ready' order by created_at desc limit 40`,
+      [userId, id],
+    );
+
+    const [sorted, link] = await Promise.all([
+      sortCapture({
+        text: chunk.raw,
+        timeZone: user?.timezone ?? "UTC",
+        existingTags: tagRows.map((t) => t.tag),
+        recent,
+      }),
+      chunk.url ? unfurl(chunk.url) : Promise.resolve({ title: null, image: null }),
+    ]);
+
+    await query(
+      `update chunks set title = $3, summary = $4, kind = $5, tags = $6, items = $7::jsonb, due_at = $8,
+         remind_status = $9, link_title = $10, link_image = $11, status = 'ready', updated_at = now()
+       where user_id = $1 and id = $2`,
+      [
+        userId,
+        id,
+        sorted.kind === "link" && link.title ? link.title.slice(0, 80) : sorted.title,
+        sorted.summary,
+        sorted.kind,
+        sorted.tags,
+        JSON.stringify(sorted.items),
+        sorted.dueAt,
+        sorted.dueAt ? "pending" : null,
+        link.title,
+        link.image,
+      ],
+    );
+    for (const r of sorted.related) {
+      const [a, b] = [id, r.id].sort();
+      await query(
+        `insert into chunk_links (user_id, a, b, reason, created_by) values ($1, $2, $3, $4, 'ai') on conflict do nothing`,
+        [userId, a, b, r.reason || null],
+      );
+    }
+  } catch (err) {
+    console.error("[mindchunk] sorting failed", err);
+    await query(`update chunks set status = 'failed', title = coalesce(title, left(raw, 60)), updated_at = now() where id = $1`, [id]);
+  }
+  return getChunk(userId, id);
+}
+
+export type ChunkPatch = Partial<{
+  title: string;
+  raw: string;
+  kind: string;
+  tags: string[];
+  items: { text: string; done: boolean }[];
+  due_at: string | null;
+  done: boolean;
+  pos_x: number | null;
+  pos_y: number | null;
+}>;
+
+export async function updateChunk(userId: string, id: string, patch: ChunkPatch): Promise<Chunk | null> {
+  const sets: string[] = [];
+  const params: unknown[] = [userId, id];
+  const add = (sql: string, v: unknown) => {
+    params.push(v);
+    sets.push(sql.replace("?", `$${params.length}`));
+  };
+  if (patch.title !== undefined) add("title = ?", patch.title.slice(0, 120));
+  if (patch.raw !== undefined) add("raw = ?", patch.raw.slice(0, 10_000));
+  if (patch.kind !== undefined) add("kind = ?", patch.kind);
+  if (patch.tags !== undefined) add("tags = ?", patch.tags.slice(0, 8));
+  if (patch.items !== undefined) add("items = ?::jsonb", JSON.stringify(patch.items.slice(0, 100)));
+  if (patch.done !== undefined) add("done = ?", patch.done);
+  if (patch.pos_x !== undefined) add("pos_x = ?", patch.pos_x);
+  if (patch.pos_y !== undefined) add("pos_y = ?", patch.pos_y);
+  if (patch.due_at !== undefined) {
+    add("due_at = ?", patch.due_at);
+    // A new or moved time re-arms the reminder.
+    add("remind_status = ?", patch.due_at ? "pending" : null);
+  }
+  if (!sets.length) return getChunk(userId, id);
+  await query(`update chunks set ${sets.join(", ")}, updated_at = now() where user_id = $1 and id = $2`, params);
+  return getChunk(userId, id);
+}
+
+export async function deleteChunk(userId: string, id: string) {
+  await query(`delete from chunks where user_id = $1 and id = $2`, [userId, id]);
+}
+
+export async function linkChunks(userId: string, x: string, y: string, add: boolean) {
+  const [a, b] = [x, y].sort();
+  if (add) {
+    await query(
+      `insert into chunk_links (user_id, a, b, created_by)
+       select $1, $2, $3, 'user' where exists (select 1 from chunks where user_id = $1 and id = $2)
+         and exists (select 1 from chunks where user_id = $1 and id = $3)
+       on conflict (a, b) do update set created_by = 'user'`,
+      [userId, a, b],
+    );
+  } else {
+    await query(`delete from chunk_links where user_id = $1 and a = $2 and b = $3`, [userId, a, b]);
+  }
+}

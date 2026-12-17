@@ -1,0 +1,243 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  ReactFlow,
+  ReactFlowProvider,
+  useNodesState,
+  useReactFlow,
+  type Edge,
+  type Node,
+} from "@xyflow/react";
+import type { Chunk, ChunkLink } from "./useChunks";
+import { INBOX, layoutMap, primaryTagOf, type Placed } from "./mapLayout";
+import { nodeTypes } from "./nodes";
+import { kindMeta } from "./kinds";
+
+type Props = {
+  chunks: Chunk[];
+  links: ChunkLink[];
+  hubLabel: string;
+  matches: (c: Chunk) => boolean;
+  filtering: boolean;
+  selectedId: string | null;
+  freshIds: Set<string>;
+  focus: { id: string; nonce: number } | null;
+  onSelect: (id: string | null, focus?: boolean) => void;
+  onMoveChunk: (id: string, pos: Placed) => void;
+};
+
+const TAG_KEY = "mindchunk.tagPositions";
+
+/** Fit the map into the space the floating sidebar and capture bar leave free. */
+function fitOptions() {
+  const wide = typeof window !== "undefined" && window.innerWidth >= 1024;
+  return {
+    padding: { top: "48px", right: "48px", bottom: "140px", left: wide ? "310px" : "32px" },
+    duration: 800,
+    maxZoom: 1,
+  } as const;
+}
+
+function MapInner(props: Props) {
+  const { chunks, links, hubLabel, matches, filtering, selectedId, freshIds, focus, onSelect, onMoveChunk } = props;
+  const flow = useReactFlow();
+  const [tagOverrides, setTagOverrides] = useState<Record<string, Placed>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      return JSON.parse(localStorage.getItem(TAG_KEY) ?? "{}");
+    } catch {
+      return {};
+    }
+  });
+  const dragging = useRef(false);
+  const dragStart = useRef<{ tag: string; x: number; y: number; members: Map<string, Placed> } | null>(null);
+
+  const layout = useMemo(() => layoutMap(chunks, tagOverrides), [chunks, tagOverrides]);
+
+  const computedNodes = useMemo<Node[]>(() => {
+    const tagHasMatch = new Map<string, boolean>();
+    for (const c of chunks) {
+      if (matches(c)) for (const t of c.tags.length ? c.tags : [INBOX]) tagHasMatch.set(t, true);
+    }
+    const nodes: Node[] = [
+      { id: "hub", type: "hub", position: { x: 0, y: 0 }, data: { label: hubLabel, count: chunks.length }, draggable: false, selectable: false },
+    ];
+    for (const t of layout.tags) {
+      nodes.push({
+        id: `tag:${t.tag}`,
+        type: "tag",
+        position: t.pos,
+        data: { tag: t.tag, count: t.count, dim: filtering && !tagHasMatch.get(t.tag) },
+        selectable: false,
+      });
+    }
+    for (const c of chunks) {
+      nodes.push({
+        id: c.id,
+        type: "chunk",
+        position: layout.chunkPos.get(c.id) ?? { x: 0, y: 0 },
+        data: { chunk: c, dim: filtering && !matches(c), fresh: freshIds.has(c.id), selected: c.id === selectedId },
+        zIndex: c.id === selectedId ? 10 : 1,
+      });
+    }
+    return nodes;
+  }, [chunks, layout, matches, filtering, freshIds, selectedId, hubLabel]);
+
+  const edges = useMemo<Edge[]>(() => {
+    const out: Edge[] = [];
+    const ids = new Set(chunks.map((c) => c.id));
+    for (const t of layout.tags) {
+      out.push({ id: `e:hub:${t.tag}`, source: "hub", target: `tag:${t.tag}`, type: "straight", style: { stroke: "#8b7bff", strokeOpacity: 0.28, strokeWidth: 1.5 } });
+    }
+    for (const c of chunks) {
+      const active = c.id === selectedId;
+      const dim = filtering && !matches(c);
+      const color = kindMeta(c.kind).color;
+      out.push({
+        id: `e:tag:${c.id}`,
+        source: `tag:${primaryTagOf(c)}`,
+        target: c.id,
+        type: "straight",
+        style: { stroke: color, strokeOpacity: dim ? 0.05 : active ? 0.8 : 0.28, strokeWidth: active ? 2 : 1.25 },
+      });
+      // Secondary tags: a fainter line to each other cluster the chunk belongs to.
+      for (const t of c.tags.slice(1)) {
+        out.push({
+          id: `e:tag2:${c.id}:${t}`,
+          source: `tag:${t}`,
+          target: c.id,
+          type: "straight",
+          style: { stroke: color, strokeOpacity: dim ? 0.03 : active ? 0.5 : 0.1, strokeWidth: 1, strokeDasharray: "2 6" },
+        });
+      }
+    }
+    for (const l of links) {
+      if (!ids.has(l.a) || !ids.has(l.b)) continue;
+      const active = l.a === selectedId || l.b === selectedId;
+      out.push({
+        id: `e:link:${l.a}:${l.b}`,
+        source: l.a,
+        target: l.b,
+        type: "straight",
+        className: "related",
+        label: active && l.reason ? l.reason : undefined,
+        labelStyle: { fill: "#c9cde0", fontSize: 11 },
+        labelBgStyle: { fill: "#11141c" },
+        labelBgPadding: [6, 3],
+        labelBgBorderRadius: 6,
+        style: { stroke: "#8b7bff", strokeOpacity: active ? 0.95 : 0.45, strokeWidth: active ? 2 : 1.25 },
+      });
+    }
+    return out;
+  }, [chunks, links, layout, selectedId, filtering, matches]);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(computedNodes);
+  useEffect(() => {
+    if (!dragging.current) setNodes(computedNodes);
+  }, [computedNodes, setNodes]);
+
+  // Fit everything in view once the first data arrives.
+  const fitted = useRef(false);
+  useEffect(() => {
+    if (!fitted.current && chunks.length) {
+      fitted.current = true;
+      requestAnimationFrame(() => flow.fitView(fitOptions()));
+    }
+  }, [chunks.length, flow]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const pos = layout.chunkPos.get(focus.id);
+    if (!pos) return;
+    // Centre it in the space between the sidebar (left) and the detail panel (right).
+    const zoom = Math.max(flow.getZoom(), 0.85);
+    const wide = window.innerWidth >= 1024;
+    const shift = wide ? (380 - 290) / 2 : 0;
+    flow.setCenter(pos.x + shift / zoom, pos.y, { zoom, duration: 700 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce]);
+
+  const onNodeDragStart = useCallback(
+    (_: unknown, node: Node) => {
+      dragging.current = true;
+      if (node.type === "tag") {
+        const tag = node.id.slice(4);
+        const members = new Map<string, Placed>();
+        for (const c of chunks) {
+          if (primaryTagOf(c) === tag && c.pos_x == null) members.set(c.id, layout.chunkPos.get(c.id)!);
+        }
+        dragStart.current = { tag, x: node.position.x, y: node.position.y, members };
+      }
+    },
+    [chunks, layout],
+  );
+
+  // Dragging a tag carries its (unpinned) chunks along with it.
+  const onNodeDrag = useCallback(
+    (_: unknown, node: Node) => {
+      const s = dragStart.current;
+      if (node.type !== "tag" || !s) return;
+      const dx = node.position.x - s.x;
+      const dy = node.position.y - s.y;
+      setNodes((ns) =>
+        ns.map((n) => {
+          const p = s.members.get(n.id);
+          return p ? { ...n, position: { x: p.x + dx, y: p.y + dy } } : n;
+        }),
+      );
+    },
+    [setNodes],
+  );
+
+  const onNodeDragStop = useCallback(
+    (_: unknown, node: Node) => {
+      dragging.current = false;
+      dragStart.current = null;
+      if (node.type === "tag") {
+        const next = { ...tagOverrides, [node.id.slice(4)]: node.position };
+        setTagOverrides(next);
+        localStorage.setItem(TAG_KEY, JSON.stringify(next));
+      } else if (node.type === "chunk") {
+        onMoveChunk(node.id, node.position);
+      }
+    },
+    [tagOverrides, onMoveChunk],
+  );
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      nodeOrigin={[0.5, 0.5]}
+      onNodesChange={onNodesChange}
+      onNodeDragStart={onNodeDragStart}
+      onNodeDrag={onNodeDrag}
+      onNodeDragStop={onNodeDragStop}
+      onNodeClick={(_, n) => n.type === "chunk" && onSelect(n.id, true)}
+      onPaneClick={() => onSelect(null)}
+      nodesConnectable={false}
+      minZoom={0.15}
+      maxZoom={2}
+      proOptions={{ hideAttribution: true }}
+      fitView={false}
+      fitViewOptions={fitOptions()}
+      className="!bg-transparent"
+    >
+      <Background variant={BackgroundVariant.Dots} gap={28} size={1.2} color="#2a3044" />
+      <Controls showInteractive={false} position="bottom-right" className="!mb-28 !mr-4 overflow-hidden rounded-xl border border-ink-700" />
+    </ReactFlow>
+  );
+}
+
+export default function MindMap(props: Props) {
+  return (
+    <ReactFlowProvider>
+      <MapInner {...props} />
+    </ReactFlowProvider>
+  );
+}

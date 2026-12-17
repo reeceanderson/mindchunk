@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/base.css";
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-ink-950: #07080c;
+  --color-ink-900: #0c0e14;
+  --color-ink-850: #11141c;
+  --color-ink-800: #161a24;
+  --color-ink-700: #222736;
+  --color-ink-600: #31384b;
+  --color-ink-400: #6b7390;
+  --color-ink-300: #9aa1ba;
+  --color-ink-200: #c9cde0;
+  --color-ink-100: #eceef7;
+
+  --color-accent: #8b7bff;
+  --color-accent-soft: #8b7bff33;
+
+  --color-k-note: #7dd3fc;
+  --color-k-reminder: #fbbf24;
+  --color-k-task: #34d399;
+  --color-k-list: #a78bfa;
+  --color-k-link: #f472b6;
+  --color-k-idea: #fb923c;
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-breathe: breathe 5s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.18); opacity: 0.9; }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html, body {
+  background: var(--color-ink-950);
+  color: var(--color-ink-100);
+}
+
+::selection {
+  background: var(--color-accent-soft);
+}
+
+/* Faint grain + vignette behind everything. */
+.app-backdrop {
+  background:
+    radial-gradient(1200px 700px at 50% 45%, #1a1840 0%, transparent 60%),
+    radial-gradient(900px 600px at 85% 110%, #0f2a3a 0%, transparent 60%),
+    var(--color-ink-950);
+}
+
+.glass {
+  background: color-mix(in oklab, var(--color-ink-850) 92%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid color-mix(in oklab, white 7%, transparent);
+}
+
+.shimmer-text {
+  background: linear-gradient(90deg, var(--color-ink-400) 0%, var(--color-ink-100) 50%, var(--color-ink-400) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: var(--animate-shimmer);
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-700) transparent;
+}
+
+/* React Flow, quietened to fit the theme. */
+.react-flow__node {
+  cursor: grab;
+}
+.react-flow__node.dragging {
+  cursor: grabbing;
+}
+.react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%);
+}
+.react-flow__edge-path {
+  transition: stroke-opacity 300ms ease, stroke 300ms ease;
+}
+.react-flow__edge.related .react-flow__edge-path {
+  stroke-dasharray: 5 7;
+  animation: dash 1.2s linear infinite;
+}
+@keyframes dash {
+  to { stroke-dashoffset: -24; }
+}
+.react-flow__controls {
+  box-shadow: none;
+}
+.react-flow__controls-button {
+  background: var(--color-ink-850);
+  border-bottom: 1px solid var(--color-ink-700);
+  color: var(--color-ink-300);
+  fill: var(--color-ink-300);
+}
+.react-flow__controls-button:hover {
+  background: var(--color-ink-800);
+}
+.react-flow__attribution {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

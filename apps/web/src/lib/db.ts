@@ -1,0 +1,132 @@
+import "server-only";
+
+/**
+ * A tiny query layer that works with two backends:
+ *  - real Postgres (Supabase, Neon, Docker…) when DATABASE_URL is set
+ *  - PGlite (Postgres compiled to WASM, stored in ./data) when it isn't,
+ *    so `npm run dev` works with zero setup.
+ *
+ * Every query uses $1, $2… placeholders and returns plain row objects.
+ */
+
+type Row = Record<string, unknown>;
+type QueryFn = <T extends Row = Row>(text: string, params?: unknown[]) => Promise<T[]>;
+
+const SCHEMA = /* sql */ `
+create table if not exists users (
+  id uuid primary key default gen_random_uuid(),
+  email text unique not null,
+  name text,
+  timezone text not null default 'UTC',
+  telegram_chat_id text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists login_codes (
+  email text primary key,
+  code_hash text not null,
+  attempts int not null default 0,
+  expires_at timestamptz not null
+);
+
+create table if not exists sessions (
+  token_hash text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists chunks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  raw text not null,
+  title text,
+  summary text,
+  kind text not null default 'note',
+  tags text[] not null default '{}',
+  items jsonb not null default '[]',
+  due_at timestamptz,
+  remind_status text,
+  url text,
+  link_title text,
+  link_image text,
+  source text not null default 'web',
+  status text not null default 'processing',
+  done boolean not null default false,
+  pos_x double precision,
+  pos_y double precision,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists chunks_user_idx on chunks(user_id, created_at desc);
+create index if not exists chunks_due_idx on chunks(remind_status, due_at);
+
+create table if not exists chunk_links (
+  user_id uuid not null references users(id) on delete cascade,
+  a uuid not null references chunks(id) on delete cascade,
+  b uuid not null references chunks(id) on delete cascade,
+  reason text,
+  created_by text not null default 'ai',
+  primary key (a, b)
+);
+
+create table if not exists telegram_link_codes (
+  code text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
+
+create table if not exists push_tokens (
+  token text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists kv (
+  key text primary key,
+  value text not null
+);
+`;
+
+async function createBackend(): Promise<QueryFn> {
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    const { default: postgres } = await import("postgres");
+    const sql = postgres(url, { max: 10, onnotice: () => {} });
+    await sql.unsafe(SCHEMA);
+    return async <T extends Row>(text: string, params: unknown[] = []) =>
+      (await sql.unsafe(text, params as never[])) as unknown as T[];
+  }
+
+  const { PGlite } = await import("@electric-sql/pglite");
+  const dir = process.env.PGLITE_DIR ?? "./data/pglite";
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(dir, { recursive: true });
+  const db = await PGlite.create(dir);
+  await db.exec(SCHEMA);
+  return async <T extends Row>(text: string, params: unknown[] = []) =>
+    (await db.query<T>(text, params)).rows;
+}
+
+// Survive Next.js hot reloads in dev: keep one connection per process.
+const globalForDb = globalThis as unknown as { __mindDb?: Promise<QueryFn> };
+
+function backend(): Promise<QueryFn> {
+  if (!globalForDb.__mindDb) {
+    globalForDb.__mindDb = createBackend().catch((err) => {
+      globalForDb.__mindDb = undefined;
+      throw err;
+    });
+  }
+  return globalForDb.__mindDb;
+}
+
+export async function query<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {
+  const q = await backend();
+  return q<T>(text, params);
+}
+
+export async function queryOne<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T | null> {
+  const rows = await query<T>(text, params);
+  return rows[0] ?? null;
+}
