@@ -12,6 +12,8 @@ export type Chunk = {
   tags: string[];
   items: { text: string; done: boolean }[];
   due_at: string | null;
+  ends_at: string | null;
+  all_day: boolean;
   remind_status: string | null;
   url: string | null;
   link_title: string | null;
@@ -27,7 +29,7 @@ export type Chunk = {
 
 export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
 
-const COLS = `id, raw, title, summary, kind, tags, items, due_at, remind_status, url, link_title, link_image,
+const COLS = `id, raw, title, summary, kind, tags, items, due_at, ends_at, all_day, remind_status, url, link_title, link_image,
   source, status, done, pos_x, pos_y, created_at, updated_at`;
 
 function normalize(row: Record<string, unknown>): Chunk {
@@ -38,6 +40,7 @@ function normalize(row: Record<string, unknown>): Chunk {
     items: typeof r.items === "string" ? JSON.parse(r.items) : ((r.items as Chunk["items"]) ?? []),
     tags: r.tags ?? [],
     due_at: iso(r.due_at),
+    ends_at: iso(r.ends_at),
     created_at: iso(r.created_at)!,
     updated_at: iso(r.updated_at)!,
   };
@@ -54,12 +57,19 @@ export async function getChunk(userId: string, id: string): Promise<Chunk | null
   return row ? normalize(row) : null;
 }
 
-/** Saves the raw capture immediately, then sorts it in the background. */
-export async function createChunk(userId: string, raw: string, source: string): Promise<Chunk> {
+export type Schedule = { due_at: string; ends_at?: string | null; all_day?: boolean };
+
+/**
+ * Saves the raw capture immediately, then sorts it in the background.
+ * `schedule` comes from the calendar (a capture dropped on a day or time slot);
+ * a time written in the text itself still wins over it.
+ */
+export async function createChunk(userId: string, raw: string, source: string, schedule?: Schedule): Promise<Chunk> {
   const text = raw.trim().slice(0, 10_000);
   const row = await queryOne(
-    `insert into chunks (user_id, raw, source, url) values ($1, $2, $3, $4) returning ${COLS}`,
-    [userId, text, source, firstUrl(text)],
+    `insert into chunks (user_id, raw, source, url, due_at, ends_at, all_day, remind_status)
+     values ($1, $2, $3, $4, $5, $6, $7, case when $5::timestamptz > now() then 'pending' end) returning ${COLS}`,
+    [userId, text, source, firstUrl(text), schedule?.due_at ?? null, schedule?.ends_at ?? null, schedule?.all_day ?? false],
   );
   const chunk = normalize(row!);
   void processChunk(userId, chunk.id).catch((err) => console.error("[mindchunk] process failed", err));
@@ -104,9 +114,27 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
       chunk.url ? unfurl(chunk.url) : Promise.resolve({ title: null, image: null }),
     ]);
 
+    // A time found in the text replaces the schedule; with none, an existing one
+    // (from the calendar, or set by hand) stays. Only a future time arms a reminder,
+    // so re-sorting an old chunk never re-sends its reminder. A calendar block with
+    // an end time reads as an event.
+    const found = Boolean(sorted.dueAt);
     await query(
-      `update chunks set title = $3, summary = $4, kind = $5, tags = $6, items = $7::jsonb, due_at = $8,
-         remind_status = $9, link_title = $10, link_image = $11, status = 'ready', updated_at = now()
+      `update chunks set title = $3, summary = $4,
+         kind = case
+           when $13 or due_at is null then $5
+           when ends_at is not null and $5 in ('note', 'task') then 'event'
+           when $5 = 'note' then 'task'
+           else $5 end,
+         tags = $6, items = $7::jsonb,
+         due_at = case when $13 then $8 else due_at end,
+         ends_at = case when $13 then $9 else ends_at end,
+         all_day = case when $13 then $10 else all_day end,
+         remind_status = case
+           when (case when $13 then $8 else due_at end) is null then null
+           when (case when $13 then $8 else due_at end) > now() then 'pending'
+           else coalesce(remind_status, 'sent') end,
+         link_title = $11, link_image = $12, status = 'ready', updated_at = now()
        where user_id = $1 and id = $2`,
       [
         userId,
@@ -117,9 +145,11 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
         sorted.tags,
         JSON.stringify(sorted.items),
         sorted.dueAt,
-        sorted.dueAt ? "pending" : null,
+        sorted.endsAt,
+        sorted.allDay,
         link.title,
         link.image,
+        found,
       ],
     );
     for (const r of sorted.related) {
@@ -143,6 +173,8 @@ export type ChunkPatch = Partial<{
   tags: string[];
   items: { text: string; done: boolean }[];
   due_at: string | null;
+  ends_at: string | null;
+  all_day: boolean;
   done: boolean;
   pos_x: number | null;
   pos_y: number | null;
@@ -163,10 +195,18 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
   if (patch.done !== undefined) add("done = ?", patch.done);
   if (patch.pos_x !== undefined) add("pos_x = ?", patch.pos_x);
   if (patch.pos_y !== undefined) add("pos_y = ?", patch.pos_y);
+  if (patch.ends_at !== undefined) add("ends_at = ?", patch.ends_at);
+  if (patch.all_day !== undefined) add("all_day = ?", patch.all_day);
   if (patch.due_at !== undefined) {
     add("due_at = ?", patch.due_at);
-    // A new or moved time re-arms the reminder.
-    add("remind_status = ?", patch.due_at ? "pending" : null);
+    // A new or moved time re-arms the reminder, but only if it's still ahead.
+    params.push(patch.due_at);
+    const p = `$${params.length}`;
+    sets.push(`remind_status = case when ${p}::timestamptz is null then null when ${p}::timestamptz > now() then 'pending' else 'sent' end`);
+    if (patch.ends_at === undefined) {
+      // Moving an event keeps its length.
+      sets.push(`ends_at = case when ends_at is null or due_at is null or ${p}::timestamptz is null then null else ${p}::timestamptz + (ends_at - due_at) end`);
+    }
   }
   if (!sets.length) return getChunk(userId, id);
   await query(`update chunks set ${sets.join(", ")}, updated_at = now() where user_id = $1 and id = $2`, params);

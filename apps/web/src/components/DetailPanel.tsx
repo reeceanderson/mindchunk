@@ -25,6 +25,88 @@ function toLocalInput(iso: string | null) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const pad = (n: number) => String(n).padStart(2, "0");
+const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toTimeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const at = (date: Date, hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
+};
+
+/** Start (date + time, or a whole day), an optional end time, and the reminder state. */
+function WhenField({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>) => void }) {
+  const start = chunk.due_at ? new Date(chunk.due_at) : null;
+  const end = chunk.ends_at ? new Date(chunk.ends_at) : null;
+  const input = "h-9 rounded-lg border border-ink-700 bg-ink-900 px-2.5 text-sm text-ink-200 outline-none [color-scheme:dark] focus:border-accent/60";
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        {chunk.all_day && start ? (
+          <input
+            type="date"
+            value={toDateInput(start)}
+            onChange={(e) => e.target.value && save({ due_at: at(new Date(`${e.target.value}T00:00`), "09:00").toISOString() })}
+            className={`${input} flex-1`}
+          />
+        ) : (
+          <input
+            type="datetime-local"
+            value={toLocalInput(chunk.due_at)}
+            onChange={(e) => save({ due_at: e.target.value ? new Date(e.target.value).toISOString() : null })}
+            className={`${input} flex-1`}
+          />
+        )}
+        {start && (
+          <button onClick={() => save({ due_at: null, ends_at: null, all_day: false })} className="text-xs text-ink-400 hover:text-ink-100">
+            Clear
+          </button>
+        )}
+      </div>
+      {start && (
+        <div className="flex items-center gap-3 text-xs text-ink-300">
+          <label className="flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={chunk.all_day}
+              onChange={(e) => save({ all_day: e.target.checked, due_at: at(start, "09:00").toISOString(), ends_at: null })}
+              className="accent-[#8b7bff]"
+            />
+            All day
+          </label>
+          {!chunk.all_day && (
+            <span className="flex items-center gap-1.5">
+              until
+              <input
+                type="time"
+                value={end ? toTimeInput(end) : ""}
+                onChange={(e) => {
+                  if (!e.target.value) return save({ ends_at: null });
+                  let next = at(start, e.target.value);
+                  if (next <= start) next = new Date(next.getTime() + 86_400_000);
+                  save({ ends_at: next.toISOString() });
+                }}
+                className={`${input} h-7 px-1.5 text-xs`}
+              />
+              {end && (
+                <button onClick={() => save({ ends_at: null })} className="text-ink-400 hover:text-ink-100" aria-label="Remove end time">
+                  <X className="size-3" />
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      )}
+      {start && (
+        <p className="text-xs text-ink-400">
+          {chunk.all_day ? start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " · all day" : formatWhen(chunk.due_at!)}
+          {" · "}
+          {chunk.remind_status === "sent" ? "reminder sent" : relativeTime(chunk.due_at!)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function DetailPanel(p: Props) {
   return (
     <AnimatePresence>
@@ -132,25 +214,8 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
           </div>
         </Field>
 
-        <Field label="Remind me">
-          <div className="flex items-center gap-2">
-            <input
-              type="datetime-local"
-              value={toLocalInput(chunk.due_at)}
-              onChange={(e) => save({ due_at: e.target.value ? new Date(e.target.value).toISOString() : null })}
-              className="h-9 flex-1 rounded-lg border border-ink-700 bg-ink-900 px-2.5 text-sm text-ink-200 outline-none [color-scheme:dark] focus:border-accent/60"
-            />
-            {chunk.due_at && (
-              <button onClick={() => save({ due_at: null })} className="text-xs text-ink-400 hover:text-ink-100">
-                Clear
-              </button>
-            )}
-          </div>
-          {chunk.due_at && (
-            <p className="mt-1 text-xs text-ink-400">
-              {formatWhen(chunk.due_at)} · {chunk.remind_status === "sent" ? "sent" : relativeTime(chunk.due_at)}
-            </p>
-          )}
+        <Field label={chunk.kind === "event" ? "When" : "When / remind me"}>
+          <WhenField chunk={chunk} save={save} />
         </Field>
 
         {(chunk.kind === "list" || chunk.items.length > 0) && (

@@ -58,6 +58,10 @@ create table if not exists chunks (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Added for the calendar (safe to re-run on existing databases).
+alter table chunks add column if not exists ends_at timestamptz;
+alter table chunks add column if not exists all_day boolean not null default false;
+
 create index if not exists chunks_user_idx on chunks(user_id, created_at desc);
 create index if not exists chunks_due_idx on chunks(remind_status, due_at);
 

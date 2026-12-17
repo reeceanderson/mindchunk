@@ -8,6 +8,8 @@ export type Chunk = {
   tags: string[];
   items: { text: string; done: boolean }[];
   due_at: string | null;
+  ends_at: string | null;
+  all_day: boolean;
   remind_status: string | null;
   url: string | null;
   link_title: string | null;

@@ -6,9 +6,9 @@ Text it, forget it, find it. Send yourself a thought, a link, a list or "remind 
  Capture                    Server (Next.js, your home server)              You browse
  ─────────                  ──────────────────────────────────              ──────────
  Web quick-add  ─┐          ┌─ save raw text instantly                      Web: mind map
- Telegram bot   ─┼─► API ──►├─ AI sort via OpenAI-compatible endpoint ──►   + feed + detail
+ Telegram bot   ─┼─► API ──►├─ AI sort via OpenAI-compatible endpoint ──►   + feed + calendar
  Expo app       ─┘          │   (kind, title, tags, list items, links)      Expo app: capture,
-                            ├─ chrono resolves "tomorrow at 9" in your TZ     map, upcoming
+                            ├─ chrono resolves "friday 7-9pm" in your TZ      map, upcoming
                             ├─ link previews (title + image)
                             └─ reminder worker → Telegram + push notification
 ```
@@ -72,6 +72,19 @@ See [`apps/mobile/README.md`](apps/mobile/README.md). In short:
 - **Try it today on your iPhone:** `cd apps/mobile && npm install && npx expo start`, then scan the QR code with the camera (it opens in Expo Go). This works from Windows or Linux.
 - **Real installable builds:** `npx eas-cli@latest build -p ios` (or `-p android`) builds in Expo's cloud. iOS needs an Apple Developer account ($99/yr) to install outside Expo Go (TestFlight or ad-hoc). Android can be a plain APK.
 
+## Calendar
+
+Anything with a time lands on the **Plan** view (sidebar → Plan), next to the map and the feed.
+
+- **Events** are a kind of their own. "dinner with Sam friday 7-9pm" is filed as an event from 7 to 9 pm; "dentist on the 21st" (a day with no time) becomes an all-day item.
+- **Week view** is a time grid: drag a block to move it (15-minute snaps, with a preview of where it will land), drag its bottom edge to change the end, drop it on the "all day" row to make it all-day. Click an empty slot to add something at that time; it is still sorted by AI, but keeps the time you clicked.
+- **Month view** shows the whole month; drag an item to another day and it keeps its time of day. "+N more" opens that week.
+- **Unscheduled** (the tray on the right, on wide screens) lists everything without a time. Drag one onto the calendar to plan it; drop a calendar item on the tray to take its time away.
+- The detail panel's **When** field sets the start, an end time, or all day. Moving the start keeps an event's length. Moving something into the future arms its reminder again; moving it into the past doesn't send one.
+- On a phone-width screen the week view shows three days at a time.
+
+In the phone app, **Upcoming** has a two-week strip (a dot per busy day; tap a day to see only that day), and the detail sheet has date and time pickers.
+
 ## API
 
 Every endpoint takes the web cookie or `Authorization: Bearer <token>` (the token comes from `/api/auth/verify`).
@@ -80,8 +93,8 @@ Every endpoint takes the web cookie or `Authorization: Bearer <token>` (the toke
 | --- | --- | --- |
 | POST | `/api/auth/request` `{email}` | Emails a 6-digit code |
 | POST | `/api/auth/verify` `{email, code}` | Returns `{token, user}` and sets the cookie |
-| GET / POST | `/api/chunks` `{text}` | List everything / capture (sorted in the background) |
-| GET / PATCH / DELETE | `/api/chunks/:id` | Read, edit (`title`, `kind`, `tags`, `items`, `due_at`, `done`, `resort: true`…), delete |
+| GET / POST | `/api/chunks` `{text, due_at?, ends_at?, all_day?}` | List everything / capture (sorted in the background). A given time is kept unless the text names another |
+| GET / PATCH / DELETE | `/api/chunks/:id` | Read, edit (`title`, `kind`, `tags`, `items`, `due_at`, `ends_at`, `all_day`, `done`, `resort: true`…), delete |
 | POST | `/api/links` `{a, b, connected}` | Connect two chunks by hand |
 | GET / PATCH | `/api/me` | Profile, features; set `timezone` |
 | POST | `/api/push-tokens` `{token}` | Register an Expo push token |
@@ -98,3 +111,5 @@ Following the build order from the planning board, these are done: 1 (web + sign
 - **Search by meaning**: pgvector + an embeddings endpoint (add a `vector` column to `chunks`; PGlite supports pgvector too)
 - **More inputs**: email forwarding, a Chrome extension, WhatsApp/SMS
 - A proper app icon and splash (both are still Expo's defaults)
+- **Calendar sync**: an iCal feed (`/api/calendar.ics?token=…`) so the plan shows up in Google/Apple Calendar, or two-way CalDAV
+- Ideas from dashboard-style "second brain" layouts that would fit: a **Today** page (this week's tasks, today's events, habits), **habits** with streaks, monthly **goals** that chunks can link to, a **focus timer** on a task, and **reading / watching** lists built from captured links

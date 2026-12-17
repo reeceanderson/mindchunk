@@ -2,7 +2,7 @@ import "server-only";
 
 
 import { z } from "zod";
-import { describeNow, findWhen, parseWhen } from "./dates";
+import { describeNow, findWhen, parseWhenRange } from "./dates";
 import { firstUrl } from "./unfurl";
 
 /**
@@ -20,7 +20,7 @@ import { firstUrl } from "./unfurl";
  * with zod, and any failure falls back to the rule-based sorter below.
  */
 
-export const KINDS = ["note", "reminder", "task", "list", "link", "idea"] as const;
+export const KINDS = ["note", "reminder", "event", "task", "list", "link", "idea"] as const;
 export type Kind = (typeof KINDS)[number];
 
 export type SortInput = {
@@ -37,6 +37,8 @@ export type SortResult = {
   summary: string | null;
   tags: string[];
   dueAt: Date | null;
+  endsAt: Date | null;
+  allDay: boolean;
   items: { text: string; done: boolean }[];
   related: { id: string; reason: string }[];
   by: "llm" | "rules";
@@ -68,11 +70,11 @@ function systemPrompt() {
 Reply with ONE JSON object and nothing else. No markdown, no code fences, no commentary.
 
 Fields:
-- "kind": one of "note" (a fact or thought to remember), "reminder" (something that must happen at a specific time), "task" (a to-do without a fixed time), "list" (several items, e.g. groceries), "link" (mainly a URL to read/watch later), "idea" (a creative or business idea).
+- "kind": one of "note" (a fact or thought to remember), "reminder" (a nudge to do something at a specific time), "event" (something that happens at a time or over a span: a meeting, appointment, dinner, flight, class, party), "task" (a to-do, with or without a deadline), "list" (several items, e.g. groceries), "link" (mainly a URL to read/watch later), "idea" (a creative or business idea).
 - "title": 2-7 words, plain, no trailing period.
 - "summary": one short sentence, or null if the capture is already short.
 - "tags": 1-3 lowercase single-word or hyphenated topics. Strongly prefer reusing the user's existing tags when they fit, so related things cluster together.
-- "when": for reminders only, the time phrase copied EXACTLY from the capture (e.g. "tomorrow at 3pm", "in 20 minutes", "next friday"). null otherwise.
+- "when": for reminders, events, and tasks with a deadline, the time phrase copied EXACTLY from the capture, including any end time (e.g. "tomorrow at 3pm", "friday 2-4pm", "in 20 minutes", "next friday"). null otherwise.
 - "items": for lists, each item as a short string. [] otherwise.
 - "related": up to 3 of the user's recent captures that are clearly about the same thing, as {"id": "...", "reason": "3-6 words"}. [] if none. Only use ids from the list given.`;
 }
@@ -188,6 +190,8 @@ export function sortWithRules(input: SortInput): SortResult {
     kind = "list";
     const raw = bulletLines.length >= 2 ? bulletLines : text.replace(/^[^:]*:/, "").split(",");
     items = raw.map((l) => ({ text: l.replace(/^([-*•]|\d+[.)])\s+/, "").trim(), done: false })).filter((i) => i.text);
+  } else if (when?.date && (when.end || /\b(meeting|appointment|dinner|lunch|breakfast|party|interview|flight|class|lecture|session|concert|wedding|gig|match|game|call with|meet with)\b/i.test(text))) {
+    kind = "event";
   } else if (when?.date && (remindWords || /^(call|email|text|meet|pay|book|send|pick up)\b/i.test(text))) {
     kind = "reminder";
   } else if (url && text.replace(url, "").trim().length < 40) {
@@ -208,10 +212,12 @@ export function sortWithRules(input: SortInput): SortResult {
         ? "Saved link"
         : kind === "list" && bulletLines.length >= 2 && /^([-*•]|\d+[.)])\s+/.test(lines[0])
           ? `${items.slice(0, 2).map((i) => i.text).join(", ")}${items.length > 2 ? "…" : ""}`
-          : titleFrom(text, kind === "reminder" ? when?.phrase : undefined),
+          : titleFrom(text, kind === "reminder" || kind === "event" ? when?.phrase : undefined),
     summary: null,
     tags: cleanTags([...hashtags, ...reused, ...(hashtags.length || reused.length ? [] : [kind === "note" ? "inbox" : `${kind}s`])].filter((t) => t)),
-    dueAt: kind === "reminder" ? (when?.date ?? null) : null,
+    dueAt: kind === "reminder" || kind === "event" || kind === "task" ? (when?.date ?? null) : null,
+    endsAt: kind === "event" ? (when?.end ?? null) : null,
+    allDay: (kind === "reminder" || kind === "event" || kind === "task") && Boolean(when?.allDay),
     items,
     related: [],
     by: "rules",
@@ -228,10 +234,15 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
     const recentIds = new Set(input.recent.map((r) => r.id));
 
     // Never trust the model with date arithmetic: it copies the phrase, chrono resolves it.
-    let dueAt: Date | null = null;
-    if (kind === "reminder") {
-      dueAt = (parsed.when && parseWhen(parsed.when, input.timeZone, input.now)) || fallback.dueAt || findWhen(input.text, input.timeZone, input.now)?.date || null;
+    let when: { start: Date; end: Date | null; allDay: boolean } | null = null;
+    if (kind === "reminder" || kind === "event" || kind === "task") {
+      when = (parsed.when && parseWhenRange(parsed.when, input.timeZone, input.now)) || null;
+      if (!when && kind !== "task") {
+        const found = findWhen(input.text, input.timeZone, input.now);
+        if (found) when = { start: found.date, end: found.end, allDay: found.allDay };
+      }
     }
+    const dueAt = when?.start ?? null;
 
     const items =
       kind === "list"
@@ -239,11 +250,13 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
         : [];
 
     return {
-      kind: kind === "reminder" && !dueAt ? "task" : kind,
+      kind: (kind === "reminder" || kind === "event") && !dueAt ? "task" : kind,
       title: (parsed.title.trim() || fallback.title).replace(/[.]+$/, "").slice(0, 80),
       summary: parsed.summary?.trim().slice(0, 240) || null,
       tags: cleanTags(parsed.tags).length ? cleanTags(parsed.tags) : fallback.tags,
       dueAt,
+      endsAt: kind === "event" ? (when?.end ?? null) : null,
+      allDay: when?.allDay ?? false,
       items: items.length ? items : kind === "list" ? fallback.items : [],
       related: (parsed.related ?? [])
         .filter((r) => recentIds.has(r.id))

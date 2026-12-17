@@ -5,8 +5,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, LinearTransition } from "react-native-reanimated";
+import { WhenEditor } from "@/components/WhenEditor";
 import { useChunks } from "@/lib/chunks";
-import { C, KINDS, KIND_ORDER, domainOf, formatWhen, kindOf, relativeTime, tagColor } from "@/lib/theme";
+import { C, KINDS, KIND_ORDER, domainOf, kindOf, relativeTime, tagColor } from "@/lib/theme";
 
 export default function ChunkDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -65,12 +66,7 @@ export default function ChunkDetail() {
         </Pressable>
       )}
 
-      {chunk.due_at && (
-        <View style={s.dueBox}>
-          <Text style={s.dueText}>⏰ {formatWhen(chunk.due_at)}</Text>
-          <Text style={s.muted}>{chunk.remind_status === "sent" ? "sent" : relativeTime(chunk.due_at)}</Text>
-        </View>
-      )}
+      <WhenEditor chunk={chunk} onChange={save} />
 
       {chunk.items.length > 0 && (
         <View style={s.block}>
@@ -184,8 +180,6 @@ const s = StyleSheet.create({
   image: { width: "100%", aspectRatio: 1.9, borderRadius: 14, marginTop: 6 },
   linkRow: { padding: 12, borderRadius: 12, backgroundColor: "rgba(244,114,182,0.08)" },
   linkText: { color: "#f472b6", fontSize: 14 },
-  dueBox: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 12, borderRadius: 12, backgroundColor: "rgba(251,191,36,0.08)", marginTop: 4 },
-  dueText: { color: "#fbbf24", fontSize: 15, fontWeight: "600" },
   block: { gap: 2, marginTop: 4 },
   item: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 },
   check: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: C.border, alignItems: "center", justifyContent: "center" },

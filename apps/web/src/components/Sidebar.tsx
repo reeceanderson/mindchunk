@@ -2,12 +2,12 @@
 
 import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, LayoutGrid, Network, Search, Settings, X } from "lucide-react";
+import { CalendarDays, ChevronDown, LayoutGrid, Network, Search, Settings, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import { KIND_META, KIND_ORDER, formatWhen, relativeTime, tagColor } from "./kinds";
 import { useNow } from "./useNow";
 
-export type View = "map" | "feed";
+export type View = "map" | "feed" | "calendar";
 
 type Props = {
   chunks: Chunk[];
@@ -91,8 +91,8 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
             className="flex min-h-0 flex-col overflow-hidden"
           >
             <div className="px-3">
-              <div className="relative grid grid-cols-2 rounded-xl bg-ink-900/80 p-1 text-sm">
-                {(["map", "feed"] as const).map((v) => (
+              <div className="relative grid grid-cols-3 rounded-xl bg-ink-900/80 p-1 text-sm">
+                {(["map", "feed", "calendar"] as const).map((v) => (
                   <button
                     key={v}
                     onClick={() => p.onView(v)}
@@ -106,8 +106,8 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
                         transition={{ type: "spring", stiffness: 500, damping: 35 }}
                       />
                     )}
-                    {v === "map" ? <Network className="size-3.5" /> : <LayoutGrid className="size-3.5" />}
-                    {v}
+                    {v === "map" ? <Network className="size-3.5" /> : v === "feed" ? <LayoutGrid className="size-3.5" /> : <CalendarDays className="size-3.5" />}
+                    {v === "calendar" ? "Plan" : v}
                   </button>
                 ))}
               </div>

@@ -62,6 +62,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const KIND_LABEL: Record<string, string> = {
   note: "📝 Note",
   reminder: "⏰ Reminder",
+  event: "📅 Event",
   task: "✅ Task",
   list: "📋 List",
   link: "🔗 Link",

@@ -9,6 +9,7 @@ import CaptureBar from "./CaptureBar";
 import Sidebar, { type View } from "./Sidebar";
 import DetailPanel from "./DetailPanel";
 import FeedView from "./FeedView";
+import CalendarView from "./CalendarView";
 import SettingsDialog from "./SettingsDialog";
 
 export default function Workspace({ user }: { user: User }) {
@@ -108,6 +109,17 @@ export default function Workspace({ user }: { user: User }) {
               focus={focus}
               onSelect={(id, f) => (id && f ? focusOn(id) : setSelectedId(id))}
               onMoveChunk={(id, pos) => update(id, { pos_x: pos.x, pos_y: pos.y }).catch(() => {})}
+            />
+          </motion.div>
+        ) : view === "calendar" ? (
+          <motion.div key="calendar" className="absolute inset-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.3 }}>
+            <CalendarView
+              chunks={feedChunks}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onSchedule={(id, patch) => update(id, patch).catch(() => {})}
+              onCreateAt={(text, schedule) => create(text, schedule)}
+              sidebarOpen={!collapsed}
             />
           </motion.div>
         ) : (

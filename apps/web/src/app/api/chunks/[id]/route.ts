@@ -33,6 +33,10 @@ export const PATCH = withUser(async (user, req, { params }: Ctx) => {
   if (b.due_at === null || (typeof b.due_at === "string" && !Number.isNaN(Date.parse(b.due_at)))) {
     patch.due_at = b.due_at ? new Date(b.due_at).toISOString() : null;
   }
+  if (b.ends_at === null || (typeof b.ends_at === "string" && !Number.isNaN(Date.parse(b.ends_at)))) {
+    patch.ends_at = b.ends_at ? new Date(b.ends_at).toISOString() : null;
+  }
+  if (typeof b.all_day === "boolean") patch.all_day = b.all_day;
   if (b.pos_x === null || Number.isFinite(b.pos_x)) patch.pos_x = b.pos_x ?? null;
   if (b.pos_y === null || Number.isFinite(b.pos_y)) patch.pos_y = b.pos_y ?? null;
 

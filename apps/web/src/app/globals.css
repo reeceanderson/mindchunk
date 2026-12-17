@@ -21,6 +21,7 @@
 
   --color-k-note: #7dd3fc;
   --color-k-reminder: #fbbf24;
+  --color-k-event: #2dd4bf;
   --color-k-task: #34d399;
   --color-k-list: #a78bfa;
   --color-k-link: #f472b6;
@@ -134,3 +135,9 @@ html, body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Calendar items fade and lift in when they land somewhere new. */
+@keyframes chip-in {
+  from { opacity: 0; transform: translateY(3px) scale(0.97); }
+}
+.chip-in { animation: chip-in 0.25s cubic-bezier(0.22, 1, 0.36, 1); }

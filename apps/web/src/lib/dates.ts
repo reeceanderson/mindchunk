@@ -43,30 +43,50 @@ export function describeNow(timeZone: string, now = new Date()) {
   }).format(now);
 }
 
-/**
- * Parses a time phrase ("tomorrow at 3pm", "in 20 minutes", "friday") relative to now
- * in the user's zone. Returns null if nothing parses. Phrases with a day but no time
- * default to 09:00, and dates in the past roll forward.
- */
-export function parseWhen(text: string, timeZone: string, now = new Date()): Date | null {
-  const ref = { instant: now, timezone: zoneOffsetMinutes(timeZone, now) };
-  const results = chrono.parse(text, ref, { forwardDate: true });
-  const first = results[0];
-  if (!first) return null;
-  const date = first.start.date();
-  // chrono puts a bare day at noon; "tonight" or "this evening" carry their own implied hour, so keep those.
-  if (first.start.isCertain("hour") || first.start.get("hour") !== 12) return date;
-  // A day without a time ("friday") means 09:00 that day in the user's zone.
+export type When = { start: Date; end: Date | null; allDay: boolean };
+
+/** Moves an instant to a wall-clock time on the same local day in `timeZone`. */
+function atLocalTime(date: Date, timeZone: string, hour: number, minute = 0) {
   const offset = zoneOffsetMinutes(timeZone, date);
   const local = new Date(date.getTime() + offset * 60000);
-  const nine = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 9, 0) - offset * 60000;
-  return new Date(nine);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), hour, minute) - offset * 60000);
 }
 
-/** Finds the time phrase inside free text, if any: { phrase, date }. */
+function toWhen(result: chrono.ParsedResult, timeZone: string): When {
+  const start = result.start.date();
+  // chrono puts a bare day at noon; "tonight" or "this evening" carry their own implied hour, so keep those.
+  const timed = result.start.isCertain("hour") || result.start.get("hour") !== 12;
+  if (!timed) {
+    // A day without a time ("friday") is an all-day item. It's stored at 09:00 local,
+    // which is also when its reminder goes out.
+    const endDay = result.end && !result.end.isCertain("hour") ? atLocalTime(result.end.date(), timeZone, 9) : null;
+    return { start: atLocalTime(start, timeZone, 9), end: endDay, allDay: true };
+  }
+  let end = result.end?.date() ?? null;
+  if (end && end <= start) end = new Date(end.getTime() + 86_400_000); // "10pm-1am"
+  return { start, end, allDay: false };
+}
+
+/**
+ * Parses a time phrase ("tomorrow at 3pm", "friday 2-3pm", "in 20 minutes", "next monday")
+ * relative to now in the user's zone. Returns null if nothing parses; dates in the past roll forward.
+ */
+export function parseWhenRange(text: string, timeZone: string, now = new Date()): When | null {
+  const ref = { instant: now, timezone: zoneOffsetMinutes(timeZone, now) };
+  const first = chrono.parse(text, ref, { forwardDate: true })[0];
+  return first ? toWhen(first, timeZone) : null;
+}
+
+/** Like parseWhenRange, but only the start. */
+export function parseWhen(text: string, timeZone: string, now = new Date()): Date | null {
+  return parseWhenRange(text, timeZone, now)?.start ?? null;
+}
+
+/** Finds the time phrase inside free text, if any. */
 export function findWhen(text: string, timeZone: string, now = new Date()) {
   const ref = { instant: now, timezone: zoneOffsetMinutes(timeZone, now) };
   const first = chrono.parse(text, ref, { forwardDate: true })[0];
   if (!first) return null;
-  return { phrase: first.text, date: parseWhen(first.text, timeZone, now) };
+  const w = toWhen(first, timeZone);
+  return { phrase: first.text, date: w.start, end: w.end, allDay: w.allDay };
 }

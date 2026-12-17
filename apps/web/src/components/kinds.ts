@@ -1,17 +1,18 @@
-import { Bell, CheckCircle2, FileText, Lightbulb, Link2, ListChecks, type LucideIcon } from "lucide-react";
+import { Bell, CalendarDays, CheckCircle2, FileText, Lightbulb, Link2, ListChecks, type LucideIcon } from "lucide-react";
 
 export type KindMeta = { label: string; plural: string; color: string; icon: LucideIcon };
 
 export const KIND_META: Record<string, KindMeta> = {
   note: { label: "Note", plural: "Notes", color: "#7dd3fc", icon: FileText },
   reminder: { label: "Reminder", plural: "Reminders", color: "#fbbf24", icon: Bell },
+  event: { label: "Event", plural: "Events", color: "#2dd4bf", icon: CalendarDays },
   task: { label: "Task", plural: "Tasks", color: "#34d399", icon: CheckCircle2 },
   list: { label: "List", plural: "Lists", color: "#a78bfa", icon: ListChecks },
   link: { label: "Link", plural: "Links", color: "#f472b6", icon: Link2 },
   idea: { label: "Idea", plural: "Ideas", color: "#fb923c", icon: Lightbulb },
 };
 
-export const KIND_ORDER = ["note", "reminder", "task", "list", "link", "idea"];
+export const KIND_ORDER = ["note", "reminder", "event", "task", "list", "link", "idea"];
 
 export const kindMeta = (kind: string) => KIND_META[kind] ?? KIND_META.note;
 

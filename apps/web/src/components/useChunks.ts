@@ -5,6 +5,9 @@ import type { Chunk, ChunkLink } from "@/lib/chunks";
 
 export type { Chunk, ChunkLink };
 
+/** A fixed time picked in the calendar, kept even if the text names none. */
+export type Schedule = { due_at: string; ends_at?: string | null; all_day?: boolean };
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -74,10 +77,10 @@ export function useChunks() {
   }, [refresh]);
 
   const create = useCallback(
-    async (text: string) => {
+    async (text: string, schedule?: Schedule) => {
       const { chunk } = await api<{ chunk: Chunk }>("/api/chunks", {
         method: "POST",
-        body: JSON.stringify({ text, source: "web" }),
+        body: JSON.stringify({ text, source: "web", ...schedule }),
       });
       setChunks((cs) => [chunk, ...cs]);
       kick();
