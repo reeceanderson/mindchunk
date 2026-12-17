@@ -1,0 +1,100 @@
+# Mindchunk
+
+Text it, forget it, find it. Send yourself a thought, a link, a list or "remind me…", and it is sorted by AI and placed on a living mind map.
+
+```
+ Capture                    Server (Next.js, your home server)              You browse
+ ─────────                  ──────────────────────────────────              ──────────
+ Web quick-add  ─┐          ┌─ save raw text instantly                      Web: mind map
+ Telegram bot   ─┼─► API ──►├─ AI sort via OpenAI-compatible endpoint ──►   + feed + detail
+ Expo app       ─┘          │   (kind, title, tags, list items, links)      Expo app: capture,
+                            ├─ chrono resolves "tomorrow at 9" in your TZ     map, upcoming
+                            ├─ link previews (title + image)
+                            └─ reminder worker → Telegram + push notification
+```
+
+| Folder | What it is |
+| --- | --- |
+| [`apps/web`](apps/web) | The server and web app: Next.js 16, React Flow mind map, Motion animations, Postgres or built-in PGlite |
+| [`apps/mobile`](apps/mobile) | The phone app: Expo SDK 58, built in the cloud with EAS, so you need no Mac |
+
+## Run it locally
+
+```bash
+cd apps/web
+npm install
+npm run dev            # http://localhost:3000
+```
+
+No setup is needed. The database is PGlite (Postgres in WASM), stored in `apps/web/data/`. Sign-in codes print in the terminal until you add an email key. Without an LLM endpoint, captures are sorted by built-in rules.
+
+## AI sorting with your own endpoint
+
+Sorting goes to any **OpenAI-compatible** `/v1/chat/completions` endpoint: your freellmapi aggregator, LiteLLM, Ollama, LM Studio, vLLM, OpenRouter and so on. Set these in `apps/web/.env` (copy `.env.example`):
+
+```bash
+LLM_BASE_URL=http://192.168.1.10:8080/v1   # the aggregator's base URL, ending in /v1
+LLM_API_KEY=                               # if it wants one
+LLM_MODEL=auto                             # whatever model name it expects
+LLM_JSON_MODE=false                        # true sends response_format json_object
+```
+
+Free and aggregated models vary a lot, so the server makes every step tolerant:
+
+- The prompt asks for one JSON object. The reply is cleaned up (code fences, `<think>` blocks, chatter around it), then the first balanced `{…}` is parsed and checked with zod.
+- The model never does date arithmetic. It copies the time phrase ("next friday at 3"), and [chrono](https://github.com/wanasit/chrono) resolves it in your time zone.
+- If the endpoint is down, slow (`LLM_TIMEOUT_MS`) or replies with junk, the capture is still sorted by the rule-based sorter, and nothing is lost.
+- The model sees your existing tags and recent titles, so it reuses tags (which keeps clusters on the map together) and suggests links between related chunks.
+
+## Run it on your home server
+
+```bash
+cp apps/web/.env.example .env      # set LLM_*, ALLOWED_EMAILS, TELEGRAM_BOT_TOKEN…
+docker compose up -d               # http://<server>:3000
+```
+
+Data lives in `./data`; back up that folder. If the aggregator runs on the same machine, use `LLM_BASE_URL=http://host.docker.internal:<port>/v1`. Without Docker: `cd apps/web && npm ci && npm run build && npm start`.
+
+**Reaching it from your phone away from home:** the simplest safe route is [Tailscale](https://tailscale.com) on the server and the phone, plus `tailscale serve 3000`, which gives you an HTTPS address. A Cloudflare Tunnel works too. Avoid opening port 3000 on your router. Set `ALLOWED_EMAILS` so only you can sign in.
+
+## Telegram capture bot
+
+1. Message [@BotFather](https://t.me/BotFather), run `/newbot`, and put the token in `TELEGRAM_BOT_TOKEN`.
+2. In the web app, open **Settings → Connect Telegram** and press **Start** in Telegram.
+3. Text the bot anything. It replies with how it filed the capture ("⏰ Reminder · Call the dentist · I'll remind you Fri 09:00") and sends reminders when they're due.
+
+`TELEGRAM_MODE=polling` (the default) needs no public URL, which suits a home server. `webhook` mode is for public hosting (`/api/telegram/webhook` + `TELEGRAM_WEBHOOK_SECRET`).
+
+## The phone app, without a Mac
+
+See [`apps/mobile/README.md`](apps/mobile/README.md). In short:
+
+- **Try it today on your iPhone:** `cd apps/mobile && npm install && npx expo start`, then scan the QR code with the camera (it opens in Expo Go). This works from Windows or Linux.
+- **Real installable builds:** `npx eas-cli@latest build -p ios` (or `-p android`) builds in Expo's cloud. iOS needs an Apple Developer account ($99/yr) to install outside Expo Go (TestFlight or ad-hoc). Android can be a plain APK.
+
+## API
+
+Every endpoint takes the web cookie or `Authorization: Bearer <token>` (the token comes from `/api/auth/verify`).
+
+| Method | Path | |
+| --- | --- | --- |
+| POST | `/api/auth/request` `{email}` | Emails a 6-digit code |
+| POST | `/api/auth/verify` `{email, code}` | Returns `{token, user}` and sets the cookie |
+| GET / POST | `/api/chunks` `{text}` | List everything / capture (sorted in the background) |
+| GET / PATCH / DELETE | `/api/chunks/:id` | Read, edit (`title`, `kind`, `tags`, `items`, `due_at`, `done`, `resort: true`…), delete |
+| POST | `/api/links` `{a, b, connected}` | Connect two chunks by hand |
+| GET / PATCH | `/api/me` | Profile, features; set `timezone` |
+| POST | `/api/push-tokens` `{token}` | Register an Expo push token |
+| GET | `/api/cron/reminders` | For serverless hosts only; needs `CRON_SECRET` |
+
+So a shortcut, script or anything else can capture: `curl -H "Authorization: Bearer $T" -d '{"text":"…"}' -H 'content-type: application/json' https://…/api/chunks`.
+
+## What's next
+
+Following the build order from the planning board, these are done: 1 (web + sign-in), 2 (Telegram), 3 (AI sorting + reminders), 4 (mind map) and most of 5 (Expo app). Still open:
+
+- **Share sheet** in the Expo app (needs a config plugin such as `expo-share-intent` and a development build)
+- **Voice notes and photos** from Telegram (transcribe through your aggregator if it serves a Whisper-style endpoint)
+- **Search by meaning**: pgvector + an embeddings endpoint (add a `vector` column to `chunks`; PGlite supports pgvector too)
+- **More inputs**: email forwarding, a Chrome extension, WhatsApp/SMS
+- A proper app icon and splash (both are still Expo's defaults)

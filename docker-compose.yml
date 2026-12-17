@@ -1,0 +1,28 @@
+# Runs Mindchunk on a home server:  cp apps/web/.env.example .env  →  edit  →  docker compose up -d
+services:
+  web:
+    build: ./apps/web
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data   # the built-in database lives here; back this folder up
+    # If your LLM aggregator runs on this same machine, reach it with
+    # LLM_BASE_URL=http://host.docker.internal:<port>/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Optional: real Postgres instead of the built-in database.
+  # Start with `docker compose --profile postgres up -d` and set
+  # DATABASE_URL=postgres://mindchunk:mindchunk@db:5432/mindchunk in .env
+  db:
+    image: postgres:17
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mindchunk
+      POSTGRES_PASSWORD: mindchunk
+      POSTGRES_DB: mindchunk
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
