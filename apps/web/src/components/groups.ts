@@ -5,7 +5,7 @@ export type Group = { key: string; tag: string | null; chunks: Chunk[] };
 /**
  * Captures that share their main (first) tag, the one that also places them on the
  * map, are grouped together, most recently active group first. Tags with a single
- * capture go into one "Everything else" group at the end.
+ * capture, and untagged ones, come last as loose cards (a group with no tag).
  */
 export function groupByTag(chunks: Chunk[]): Group[] {
   const by = new Map<string, Chunk[]>();

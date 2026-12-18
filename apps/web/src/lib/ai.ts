@@ -83,7 +83,6 @@ Fields:
 - "title": 2-7 words, plain, no trailing period.
 - "summary": one short sentence, or null if the capture is already short.
 - "description": ${DESCRIPTION_RULE}
-- "tags": 1-3 lowercase single-word or hyphenated topics saying what the capture is ABOUT (its subject, e.g. "garden", "design", "family", "health", "finance"). Never use generic labels such as "inbox", "note", "misc", "general", "other", "stuff", or the kind itself ("task", "reminder", "idea"...). If the capture is vague, infer the most likely subject from its words and context. Reuse one of the user's existing tags when it genuinely fits, so related things cluster together.
 - "when": for reminders, events, and tasks with a deadline, the time phrase copied EXACTLY from the capture, including any end time (e.g. "tomorrow at 3pm", "friday 2-4pm", "in 20 minutes", "next friday"). null otherwise.
 - "repeat": "daily", "weekly", "monthly" or "yearly" when the capture says it recurs ("every day", "each monday", "monthly", "every year", a birthday), else null. "when" then holds the first time, e.g. "every monday at 9am" → "when": "monday at 9am".
 - "items": for lists, each item as a short string. [] otherwise.
@@ -95,7 +94,6 @@ function userPrompt(input: SortInput) {
     ? input.recent.map((r) => `${r.id} | ${r.title}`).join("\n")
     : "(none yet)";
   return `Current time for the user: ${describeNow(input.timeZone, input.now)} (${input.timeZone})
-Existing tags: ${input.existingTags.length ? input.existingTags.join(", ") : "(none yet)"}
 Recent captures (id | title):
 ${recent}
 
@@ -245,7 +243,7 @@ export function guessTopics(text: string): string[] {
 const subjectTags = (tags: string[]) => tags.filter((t) => !GENERIC_TAGS.has(t));
 
 function titleFrom(text: string, timePhrase?: string) {
-  let t = text.replace(/https?:\/\/\S+/g, "").replace(/#[\p{L}\p{N}_-]+/gu, "");
+  let t = text.replace(/https?:\/\/\S+/g, "").replace(/#([\p{L}\p{N}_-]+)/gu, "$1");
   if (timePhrase) t = t.replace(timePhrase, " ");
   t = t.replace(/^\s*to\s+/i, "");
   t = t.replace(/^\s*(please\s+)?(remind me( to)?|don'?t forget( to)?|remember to|todo:?|to do:?|idea:?)\s*/i, "");
@@ -322,8 +320,20 @@ export function sortWithRules(input: SortInput): SortResult {
   };
 }
 
+/**
+ * Sorts a capture. Tags are never invented: a capture gets one only when it starts
+ * with "#tag" ("#education remind me to…"), and that tag is taken off the text first.
+ */
 export async function sortCapture(input: SortInput): Promise<SortResult> {
-  return withRepeat(await sortOnce(input), input);
+  const lead = leadingTag(input.text);
+  const text = lead ? input.text.trim().slice(lead.length + 1).trim() || input.text : input.text;
+  const sorted = withRepeat(await sortOnce({ ...input, text }), { ...input, text });
+  return { ...sorted, tags: lead ? cleanTags([lead]) : [] };
+}
+
+/** The tag a capture starts with: "#education remind me…" → "education". */
+export function leadingTag(text: string): string | null {
+  return text.trim().match(/^#([\p{L}\p{N}_-]+)(?=\s|$)/u)?.[1] ?? null;
 }
 
 /**

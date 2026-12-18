@@ -140,7 +140,9 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
            when ends_at is not null and $5 in ('note', 'task') then 'event'
            when $5 = 'note' then 'task'
            else $5 end,
-         tags = $6, items = $7::jsonb,
+         -- A leading #tag files it there; otherwise its tags (groups you made) stay as they are.
+         tags = case when cardinality($6::text[]) > 0 then array_prepend(($6::text[])[1], array_remove(tags, ($6::text[])[1])) else tags end,
+         items = $7::jsonb,
          due_at = case when $13 then $8 else due_at end,
          ends_at = case when $13 then $9 else ends_at end,
          all_day = case when $13 then $10 else all_day end,

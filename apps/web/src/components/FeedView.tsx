@@ -26,8 +26,8 @@ type Naming = { a: string; b: string; x: number; y: number; value: string };
 
 /**
  * Everything as cards, newest first, grouped by tag into tinted boxes, each a masonry
- * that reflows smoothly. Cards can be dragged into a group, out of one (onto
- * "Everything else"), or onto a loose card to start a new group with it.
+ * that reflows smoothly; cards with no group sit loose below. Cards can be dragged into
+ * a group, out of one (onto the loose cards), or onto a loose card to start a new group.
  */
 export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRetag, onToast, onItems }: Props) {
   const groups = useMemo(() => groupByTag(chunks), [chunks]);
@@ -113,7 +113,8 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
       <div className="space-y-5">
         <AnimatePresence initial={false}>
           {groups.map((g) => {
-            const open = !folded.has(g.key);
+            // Cards with no group sit loose under the groups, with no header to fold them away.
+            const open = !g.tag || !folded.has(g.key);
             const zone = g.tag ? `g:${g.tag}` : "loose";
             // A tagged group takes cards from anywhere else; the loose group takes cards out of a group.
             const accepts = !!dragged && (g.tag ? groupOf(dragged) !== g.tag : groupOf(dragged) !== null);
@@ -150,21 +151,25 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
                       : undefined
                 }
               >
-                <button
-                  onClick={() => fold(g.key)}
-                  aria-expanded={open}
-                  className={`flex w-full items-center gap-2 py-2.5 text-left max-md:min-h-11 ${g.tag ? "px-1.5" : "px-3"}`}
-                >
-                  <span className="size-2 rounded-full" style={{ background: g.tag ? tagColor(g.tag) : "#6b7390", boxShadow: g.tag ? `0 0 10px ${tagColor(g.tag, 0.7)}` : undefined }} />
-                  <span className="text-sm font-semibold" style={{ color: g.tag ? tagColor(g.tag) : "#c9cde0" }}>
-                    {g.tag ? `#${g.tag}` : "Everything else"}
-                  </span>
-                  <span className="text-xs text-ink-400">{g.chunks.length}</span>
-                  {hot && dragged && (
-                    <span className="text-xs text-ink-300">{g.tag ? `Drop to move into #${g.tag}` : "Drop to take it out of its group"}</span>
-                  )}
-                  <ChevronDown className={`ml-auto size-4 text-ink-400 transition-transform duration-300 ${open ? "" : "-rotate-90"}`} />
-                </button>
+                {g.tag ? (
+                  <button
+                    onClick={() => fold(g.key)}
+                    aria-expanded={open}
+                    className="flex w-full items-center gap-2 px-1.5 py-2.5 text-left max-md:min-h-11"
+                  >
+                    <span className="size-2 rounded-full" style={{ background: tagColor(g.tag), boxShadow: `0 0 10px ${tagColor(g.tag, 0.7)}` }} />
+                    <span className="text-sm font-semibold" style={{ color: tagColor(g.tag) }}>
+                      #{g.tag}
+                    </span>
+                    <span className="text-xs text-ink-400">{g.chunks.length}</span>
+                    {hot && dragged && (
+                      <span className="text-xs text-ink-300">Drop to move into #{g.tag}</span>
+                    )}
+                    <ChevronDown className={`ml-auto size-4 text-ink-400 transition-transform duration-300 ${open ? "" : "-rotate-90"}`} />
+                  </button>
+                ) : (
+                  hot && dragged && <p className="px-3 pb-2 text-xs text-ink-300">Drop to take it out of its group</p>
+                )}
                 <AnimatePresence initial={false}>
                   {open && (
                     <motion.div
