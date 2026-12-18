@@ -180,6 +180,11 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
       </div>
 
       <div className="scroll-thin flex-1 space-y-5 overflow-y-auto px-4 pb-4">
+        {(chunk.sorted_by === "rules" || chunk.status === "failed") && (
+          <p className="rounded-lg bg-ink-900/70 px-3 py-2 text-xs leading-snug text-ink-400">
+            Sorted by simple rules because the AI didn&apos;t answer. It&apos;s re-sorted by AI on its own once the AI endpoint works, unless you edit it first.
+          </p>
+        )}
         {chunk.summary && <p className="text-sm text-ink-300">{chunk.summary}</p>}
 
         {chunk.link_image && (

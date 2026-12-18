@@ -15,6 +15,7 @@ export type Chunk = {
   ends_at: string | null;
   all_day: boolean;
   remind_status: string | null;
+  sorted_by: string | null;
   url: string | null;
   link_title: string | null;
   link_image: string | null;
@@ -29,7 +30,7 @@ export type Chunk = {
 
 export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
 
-const COLS = `id, raw, title, summary, kind, tags, items, due_at, ends_at, all_day, remind_status, url, link_title, link_image,
+const COLS = `id, raw, title, summary, kind, tags, items, due_at, ends_at, all_day, remind_status, sorted_by, url, link_title, link_image,
   source, status, done, pos_x, pos_y, created_at, updated_at`;
 
 function normalize(row: Record<string, unknown>): Chunk {
@@ -76,6 +77,9 @@ export async function createChunk(userId: string, raw: string, source: string, s
   return chunk;
 }
 
+/** Tags the rule-based sorter uses when it can't tell the topic. */
+export const FILLER_TAGS = ["inbox", "notes", "reminders", "events", "tasks", "lists", "links", "ideas"];
+
 const inFlight = new Map<string, Promise<Chunk | null>>();
 
 /** Runs AI sorting + link unfurling for one chunk. Safe to call twice; concurrent calls share work. */
@@ -108,7 +112,8 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
       sortCapture({
         text: chunk.raw,
         timeZone: user?.timezone ?? "UTC",
-        existingTags: tagRows.map((t) => t.tag),
+        // The rules' catch-all tags would only teach the model to file things under "inbox".
+        existingTags: tagRows.map((t) => t.tag).filter((t) => !FILLER_TAGS.includes(t)),
         recent,
       }),
       chunk.url ? unfurl(chunk.url) : Promise.resolve({ title: null, image: null }),
@@ -134,7 +139,9 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
            when (case when $13 then $8 else due_at end) is null then null
            when (case when $13 then $8 else due_at end) > now() then 'pending'
            else coalesce(remind_status, 'sent') end,
-         link_title = $11, link_image = $12, status = 'ready', updated_at = now()
+         link_title = $11, link_image = $12, status = 'ready', updated_at = now(),
+         sorted_by = $14, sorted_at = now(),
+         sort_attempts = case when $14 = 'llm' then 0 else sort_attempts + 1 end
        where user_id = $1 and id = $2`,
       [
         userId,
@@ -150,8 +157,13 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
         link.title,
         link.image,
         found,
+        sorted.by,
       ],
     );
+    if (sorted.by === "llm") {
+      // The AI answers again: let rule-sorted captures retry now rather than after their backoff.
+      await query(`update chunks set sort_attempts = 0, sorted_at = null where user_id = $1 and sorted_by = 'rules' and sort_attempts > 0`, [userId]);
+    }
     for (const r of sorted.related) {
       const [a, b] = [id, r.id].sort();
       await query(
@@ -161,7 +173,11 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
     }
   } catch (err) {
     console.error("[mindchunk] sorting failed", err);
-    await query(`update chunks set status = 'failed', title = coalesce(title, left(raw, 60)), updated_at = now() where id = $1`, [id]);
+    await query(
+      `update chunks set status = 'failed', title = coalesce(title, left(raw, 60)), updated_at = now(),
+         sorted_at = now(), sort_attempts = sort_attempts + 1 where id = $1`,
+      [id],
+    );
   }
   return getChunk(userId, id);
 }
@@ -187,6 +203,8 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
     params.push(v);
     sets.push(sql.replace("?", `$${params.length}`));
   };
+  // A hand edit to what sorting decides means it's settled: don't re-sort it automatically.
+  if ([patch.title, patch.kind, patch.tags, patch.items].some((v) => v !== undefined)) sets.push("sorted_by = 'user'");
   if (patch.title !== undefined) add("title = ?", patch.title.slice(0, 120));
   if (patch.raw !== undefined) add("raw = ?", patch.raw.slice(0, 10_000));
   if (patch.kind !== undefined) add("kind = ?", patch.kind);
@@ -230,4 +248,20 @@ export async function linkChunks(userId: string, x: string, y: string, add: bool
   } else {
     await query(`delete from chunk_links where user_id = $1 and a = $2 and b = $3`, [userId, a, b]);
   }
+}
+
+/**
+ * Re-sorts captures the AI couldn't handle (sorted by the rules, or failed) once it
+ * answers again. Each one waits longer between tries (1, 2, 4… minutes, at most
+ * 8 tries); a capture edited by hand is left alone.
+ */
+export async function retagWithAi(limit = 3) {
+  const rows = await query<{ id: string; user_id: string }>(
+    `select id, user_id from chunks
+      where (status = 'failed' or (status = 'ready' and sorted_by = 'rules'))
+        and sort_attempts < 8
+        and (sorted_at is null or sorted_at < now() - interval '1 minute' * power(2, sort_attempts))
+      order by created_at desc limit ${Math.max(1, Math.floor(limit))}`,
+  );
+  for (const r of rows) await processChunk(r.user_id, r.id);
 }

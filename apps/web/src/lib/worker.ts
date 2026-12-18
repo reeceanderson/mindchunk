@@ -2,7 +2,8 @@ import "server-only";
 import { query } from "./db";
 import { sendPush } from "./push";
 import { pollTelegramForever, sendTelegram, telegramEnabled } from "./telegram";
-import { processChunk } from "./chunks";
+import { processChunk, retagWithAi } from "./chunks";
+import { llmConfigured } from "./ai";
 
 /**
  * Sends every reminder that has come due. Claims rows first (pending → sending)
@@ -54,12 +55,19 @@ export function startWorker() {
   const signal = { stopped: false };
   g.__mindWorker = signal;
 
+  // A slow AI endpoint can make a tick outlast the 20s interval; never run two at once.
+  let busy = false;
   const tick = async () => {
+    if (busy) return;
+    busy = true;
     try {
       await fireDueReminders();
       await retryStuck();
+      if (llmConfigured()) await retagWithAi();
     } catch (err) {
       console.error("[mindchunk] worker tick failed", err);
+    } finally {
+      busy = false;
     }
   };
   setTimeout(tick, 3000);

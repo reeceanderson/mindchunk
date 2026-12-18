@@ -61,6 +61,13 @@ create table if not exists chunks (
 -- Added for the calendar (safe to re-run on existing databases).
 alter table chunks add column if not exists ends_at timestamptz;
 alter table chunks add column if not exists all_day boolean not null default false;
+-- Who sorted it last: 'llm', 'rules', or 'user' (edited by hand, so never re-sorted on its own).
+alter table chunks add column if not exists sorted_by text;
+alter table chunks add column if not exists sorted_at timestamptz;
+alter table chunks add column if not exists sort_attempts int not null default 0;
+-- Captures from before sorted_by existed whose only tags are the rules' filler tags were rule-sorted.
+update chunks set sorted_by = 'rules' where sorted_by is null and status = 'ready'
+  and tags <@ array['inbox','notes','reminders','events','tasks','lists','links','ideas']::text[];
 
 create index if not exists chunks_user_idx on chunks(user_id, created_at desc);
 create index if not exists chunks_due_idx on chunks(remind_status, due_at);
