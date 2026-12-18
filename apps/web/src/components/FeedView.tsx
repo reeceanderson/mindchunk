@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2, MoreHorizontal } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import type { OpenMenu } from "./ContextMenu";
 import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
+import { cleanTag, groupByTag, leaveGroupTags, suggestTag, withFront } from "./groups";
 
 type Props = {
   chunks: Chunk[];
@@ -16,47 +17,9 @@ type Props = {
   /** Saves a chunk's new tag list; the first tag decides its group. */
   onRetag: (id: string, tags: string[]) => void;
   onToast: (text: string) => void;
+  /** Ticks a list item on or off right from the card. */
+  onItems: (id: string, items: Chunk["items"]) => void;
 };
-
-type Group = { key: string; tag: string | null; chunks: Chunk[] };
-
-/**
- * Captures that share their main (first) tag, the one that also places them on the
- * map, are grouped together, most recently active group first. Tags with a single
- * capture go into one "Everything else" group at the end.
- */
-function groupByTag(chunks: Chunk[]): Group[] {
-  const by = new Map<string, Chunk[]>();
-  for (const c of chunks) {
-    const t = c.tags[0] ?? "";
-    by.set(t, [...(by.get(t) ?? []), c]);
-  }
-  const groups: Group[] = [];
-  const loose: Chunk[] = [];
-  for (const [t, cs] of by) {
-    if (t && cs.length >= 2) groups.push({ key: t, tag: t, chunks: cs });
-    else loose.push(...cs);
-  }
-  // Chunks arrive newest first, so a group's first chunk is its latest.
-  groups.sort((a, b) => b.chunks[0].created_at.localeCompare(a.chunks[0].created_at));
-  if (loose.length) groups.push({ key: "", tag: null, chunks: loose.sort((a, b) => b.created_at.localeCompare(a.created_at)) });
-  return groups;
-}
-
-/** Lowercase, dashes for spaces, letters and digits only: the same shape the server's tags have. */
-function cleanTag(t: string): string {
-  return t.toLowerCase().replace(/^#/, "").trim().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, 24);
-}
-
-/** The tag list with `tag` moved (or added) to the front, which puts the chunk in that tag's group. */
-function withFront(tags: string[], tag: string): string[] {
-  return [tag, ...tags.filter((t) => t !== tag)].slice(0, 8);
-}
-
-/** A name to suggest when two loose cards are dropped together. */
-function suggestTag(a: Chunk, b: Chunk): string {
-  return a.tags.find((t) => b.tags.includes(t)) ?? b.tags[0] ?? a.tags[0] ?? "";
-}
 
 type Naming = { a: string; b: string; x: number; y: number; value: string };
 
@@ -65,7 +28,7 @@ type Naming = { a: string; b: string; x: number; y: number; value: string };
  * that reflows smoothly. Cards can be dragged into a group, out of one (onto
  * "Everything else"), or onto a loose card to start a new group with it.
  */
-export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, onMenu, onRetag, onToast }: Props) {
+export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, onMenu, onRetag, onToast, onItems }: Props) {
   const groups = useMemo(() => groupByTag(chunks), [chunks]);
   const groupTags = useMemo(() => new Set(groups.flatMap((g) => (g.tag ? [g.tag] : []))), [groups]);
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks]);
@@ -109,10 +72,7 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, on
   const leaveGroup = (c: Chunk) => {
     const from = groupOf(c);
     if (!from) return;
-    const rest = c.tags.filter((t) => t !== from);
-    // Lead with a tag that has no group of its own, so the card really lands loose.
-    const lead = rest.find((t) => !groupTags.has(t));
-    onRetag(c.id, lead ? withFront(rest, lead) : rest);
+    onRetag(c.id, leaveGroupTags(c, groupTags));
     onToast(`Took it out of #${from}`);
   };
 
@@ -147,7 +107,7 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, on
         e.preventDefault();
         endDrag();
       }}
-      className={`scroll-thin absolute inset-0 overflow-y-auto pb-40 pr-6 pt-6 transition-[padding] duration-300 ${sidebarOpen ? "pl-[300px] max-lg:pl-6 max-lg:pt-[480px]" : "pl-6 pt-24"}`}
+      className={`scroll-thin absolute inset-0 overflow-y-auto pb-40 pr-6 pt-6 transition-[padding] duration-300 max-md:px-3! max-md:pt-[calc(var(--bar-h,170px)+4px)]! ${sidebarOpen ? "pl-[300px] max-lg:pl-6 max-lg:pt-[480px]" : "pl-6 pt-24"}`}
     >
       <div className="space-y-5">
         <AnimatePresence initial={false}>
@@ -175,7 +135,7 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, on
                   }
                   endDrag();
                 }}
-                className={`transition-[box-shadow,border-color] duration-200 ${g.tag ? "rounded-3xl border p-3 pt-1 shadow-lg shadow-black/10" : "rounded-3xl border border-transparent px-0"} ${
+                className={`transition-[box-shadow,border-color] duration-200 ${g.tag ? "rounded-3xl border p-3 pt-1 shadow-lg shadow-black/10 max-md:p-2 max-md:pt-0" : "rounded-3xl border border-transparent px-0"} ${
                   hot ? "ring-2 ring-white/25" : accepts ? "ring-1 ring-white/10" : ""
                 }`}
                 style={
@@ -193,7 +153,7 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, on
                   onClick={() => fold(g.key)}
                   onContextMenu={(e) => g.tag && onMenu(e, { type: "tag", tag: g.tag })}
                   aria-expanded={open}
-                  className={`flex w-full items-center gap-2 py-2.5 text-left ${g.tag ? "px-1.5" : "px-3"}`}
+                  className={`flex w-full items-center gap-2 py-2.5 text-left max-md:min-h-11 ${g.tag ? "px-1.5" : "px-3"}`}
                 >
                   <span className="size-2 rounded-full" style={{ background: g.tag ? tagColor(g.tag) : "#6b7390", boxShadow: g.tag ? `0 0 10px ${tagColor(g.tag, 0.7)}` : undefined }} />
                   <span className="text-sm font-semibold" style={{ color: g.tag ? tagColor(g.tag) : "#c9cde0" }}>
@@ -243,7 +203,7 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, on
                                       }
                                     : undefined
                                 }
-                                className={`mb-4 break-inside-avoid rounded-2xl transition duration-200 ${dragId === c.id ? "opacity-40" : ""} ${
+                                className={`mb-4 break-inside-avoid rounded-2xl max-md:mb-2.5 transition duration-200 ${dragId === c.id ? "opacity-40" : ""} ${
                                   over === `c:${c.id}` ? "scale-[1.02] ring-2 ring-white/40" : ""
                                 }`}
                               >
@@ -253,6 +213,7 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, on
                                   selected={c.id === selectedId}
                                   onClick={() => onSelect(c.id)}
                                   onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
+                                  onToggleItem={(i) => onItems(c.id, c.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
                                 />
                               </div>
                             );
@@ -359,12 +320,14 @@ function Card({
   selected,
   onClick,
   onMenu,
+  onToggleItem,
 }: {
   chunk: Chunk;
   index: number;
   selected: boolean;
   onClick: () => void;
   onMenu: (e: React.MouseEvent) => void;
+  onToggleItem: (index: number) => void;
 }) {
   const meta = kindMeta(chunk.kind);
   const processing = chunk.status === "processing";
@@ -399,6 +362,17 @@ function Card({
           {processing ? <Loader2 className="size-3 animate-spin" /> : <meta.icon className="size-3" />}
           {processing ? <span className="shimmer-text normal-case tracking-normal">sorting…</span> : meta.label}
           <span className="ml-auto normal-case tracking-normal text-ink-600">{relativeTime(chunk.created_at)}</span>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onMenu(e);
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            aria-label={`Actions for ${chunk.title ?? chunk.raw}`}
+            className="-my-2 -mr-2 grid size-8 place-items-center rounded-full text-ink-400 transition hover:bg-white/10 hover:text-ink-100 max-md:size-11 max-md:-my-3.5 max-md:-mr-3"
+          >
+            <MoreHorizontal className="size-4" />
+          </button>
         </div>
         <div className={`font-medium leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
         {chunk.summary && <p className="mt-1 text-sm text-ink-300">{chunk.summary}</p>}
@@ -408,11 +382,22 @@ function Card({
         {chunk.items.length > 0 && (
           <ul className="mt-2 space-y-1">
             {chunk.items.slice(0, 6).map((it, i) => (
-              <li key={i} className="flex items-center gap-2 text-sm">
-                <span className={`grid size-3.5 place-items-center rounded border ${it.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600"}`}>
-                  {it.done && <Check className="size-2.5" strokeWidth={3} />}
-                </span>
-                <span className={it.done ? "text-ink-400 line-through" : "text-ink-200"}>{it.text}</span>
+              <li key={i}>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleItem(i);
+                  }}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  role="checkbox"
+                  aria-checked={it.done}
+                  className="flex w-full items-center gap-2 rounded-md py-0.5 text-left text-sm transition hover:bg-white/[0.04] max-md:min-h-9 max-md:text-[15px]"
+                >
+                  <span className={`grid size-3.5 shrink-0 place-items-center rounded border transition max-md:size-5 ${it.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600"}`}>
+                    {it.done && <Check className="size-2.5 max-md:size-3.5" strokeWidth={3} />}
+                  </span>
+                  <span className={it.done ? "text-ink-400 line-through" : "text-ink-200"}>{it.text}</span>
+                </button>
               </li>
             ))}
             {chunk.items.length > 6 && <li className="text-xs text-ink-400">+{chunk.items.length - 6} more</li>}

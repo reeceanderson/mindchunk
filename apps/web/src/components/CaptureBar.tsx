@@ -81,7 +81,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-6">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-6 max-md:bg-gradient-to-t max-md:from-ink-950 max-md:from-60% max-md:to-transparent max-md:px-3 max-md:pb-[calc(env(safe-area-inset-bottom)+12px)] max-md:pt-8">
       {/* The capture flies up into the map as it's sent. */}
       <AnimatePresence>
         {comets.map((c) => (
@@ -129,7 +129,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
         <motion.div
           ref={barRef}
           layout
-          className="glass group relative flex items-end gap-2 rounded-[22px] p-2 pl-5 shadow-2xl shadow-black/50 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(139,123,255,0.12),0_25px_50px_-12px_rgba(0,0,0,0.6)]"
+          className="glass group relative flex items-end gap-2 rounded-[22px] p-2 pl-5 max-md:rounded-[26px] max-md:bg-ink-800! max-md:pl-4 shadow-2xl shadow-black/50 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(139,123,255,0.12),0_25px_50px_-12px_rgba(0,0,0,0.6)]"
         >
           <div className="relative flex-1 py-2.5">
             <textarea
@@ -164,12 +164,12 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
               </div>
             )}
           </div>
-          <kbd className="mb-3 hidden rounded-md border border-ink-700 px-1.5 py-0.5 font-mono text-[10px] text-ink-400 sm:block">⌘K</kbd>
+          <kbd className="mb-3 hidden rounded-md border border-ink-700 px-1.5 py-0.5 font-mono text-[10px] text-ink-400 md:block">⌘K</kbd>
           <motion.button
             whileTap={{ scale: 0.9 }}
             onClick={submit}
             disabled={!text.trim() || busy}
-            className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent text-white transition enabled:hover:brightness-110 disabled:bg-ink-700 disabled:text-ink-400"
+            className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent max-md:size-11 max-md:rounded-full text-white transition enabled:hover:brightness-110 disabled:bg-ink-700 disabled:text-ink-400"
             aria-label="Save"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}

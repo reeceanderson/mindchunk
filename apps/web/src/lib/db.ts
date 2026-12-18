@@ -97,6 +97,15 @@ create table if not exists kv (
   key text primary key,
   value text not null
 );
+
+-- Where you dragged each tag bubble on the map, so every device shows the same map.
+create table if not exists tag_positions (
+  user_id uuid not null references users(id) on delete cascade,
+  tag text not null,
+  x double precision not null,
+  y double precision not null,
+  primary key (user_id, tag)
+);
 `;
 
 async function createBackend(): Promise<QueryFn> {

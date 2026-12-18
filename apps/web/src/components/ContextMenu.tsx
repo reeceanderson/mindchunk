@@ -143,4 +143,7 @@ export async function copyText(text: string): Promise<boolean> {
 
 /** What was right-clicked. */
 export type MenuTarget = { type: "chunk"; id: string } | { type: "tag"; tag: string };
-export type OpenMenu = (e: { clientX: number; clientY: number; preventDefault: () => void }, target: MenuTarget) => void;
+export type OpenMenu = (
+  e: { clientX: number; clientY: number; preventDefault: () => void; type?: string; currentTarget?: EventTarget | null },
+  target: MenuTarget,
+) => void;

@@ -57,7 +57,7 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
       initial={{ opacity: 0, x: -24 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      className="glass pointer-events-auto absolute left-4 top-4 z-20 flex max-h-[calc(100%-8rem)] w-64 flex-col rounded-3xl"
+      className="glass pointer-events-auto absolute left-4 top-4 z-20 flex max-md:hidden max-h-[calc(100%-8rem)] w-64 flex-col rounded-3xl"
     >
       <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
         <div className="relative grid size-7 place-items-center">

@@ -13,11 +13,12 @@ import {
   type Edge,
   type Node,
 } from "@xyflow/react";
-import type { Chunk, ChunkLink } from "./useChunks";
+import { api, type Chunk, type ChunkLink } from "./useChunks";
 import { INBOX, layoutMap, primaryTagOf, type Placed } from "./mapLayout";
 import { nodeTypes } from "./nodes";
 import { kindMeta } from "./kinds";
 import type { OpenMenu } from "./ContextMenu";
+import { PHONE_QUERY } from "./useIsPhone";
 
 type Props = {
   chunks: Chunk[];
@@ -35,8 +36,13 @@ type Props = {
 
 const TAG_KEY = "mindchunk.tagPositions";
 
-/** Fit the map into the space the floating sidebar and capture bar leave free. */
+/** Fit the map into the space the floating sidebar (or the phone's top bar) and capture bar leave free. */
 function fitOptions() {
+  if (typeof window !== "undefined" && window.matchMedia(PHONE_QUERY).matches) {
+    const bar = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--bar-h")) || 160;
+    // Don't shrink past readable on a phone: pan to see the rest.
+    return { padding: { top: `${bar + 8}px`, right: "16px", bottom: "120px", left: "16px" }, duration: 800, maxZoom: 1, minZoom: 0.55 } as const;
+  }
   const wide = typeof window !== "undefined" && window.innerWidth >= 1024;
   return {
     padding: { top: "48px", right: "48px", bottom: "140px", left: wide ? "310px" : "32px" },
@@ -48,14 +54,28 @@ function fitOptions() {
 function MapInner(props: Props) {
   const { chunks, links, hubLabel, matches, filtering, selectedId, freshIds, focus, onSelect, onMoveChunk } = props;
   const flow = useReactFlow();
-  const [tagOverrides, setTagOverrides] = useState<Record<string, Placed>>(() => {
-    if (typeof window === "undefined") return {};
-    try {
-      return JSON.parse(localStorage.getItem(TAG_KEY) ?? "{}");
-    } catch {
-      return {};
-    }
-  });
+  // Where tag bubbles were dragged. Saved on the server so every device shows the same map;
+  // a browser that kept its own copy from before uploads it once.
+  const [tagOverrides, setTagOverrides] = useState<Record<string, Placed>>({});
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const legacy = localStorage.getItem(TAG_KEY);
+      if (legacy) {
+        try {
+          await api("/api/tags/positions", { method: "POST", body: JSON.stringify({ positions: JSON.parse(legacy) }) });
+          localStorage.removeItem(TAG_KEY);
+        } catch {}
+      }
+      try {
+        const { positions } = await api<{ positions: Record<string, Placed> }>("/api/tags/positions");
+        if (!cancelled) setTagOverrides(positions);
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const dragging = useRef(false);
   const dragStart = useRef<{ tag: string; x: number; y: number; members: Map<string, Placed> } | null>(null);
 
@@ -150,7 +170,14 @@ function MapInner(props: Props) {
   useEffect(() => {
     if (!fitted.current && chunks.length && measured) {
       fitted.current = true;
-      requestAnimationFrame(() => flow.fitView(fitOptions()));
+      requestAnimationFrame(() => {
+        if (window.matchMedia(PHONE_QUERY).matches) {
+          // A whole map fitted onto a phone is too small to read: start on the hub at a
+          // readable size, between the top bar and the capture box. Pinch or Fit for the rest.
+          const bar = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--bar-h")) || 160;
+          flow.setViewport({ x: window.innerWidth / 2, y: bar + (window.innerHeight - bar - 110) / 2, zoom: 0.7 }, { duration: 800 });
+        } else flow.fitView(fitOptions());
+      });
     }
   }, [chunks.length, measured, flow]);
   const centreHub = useCallback(() => {
@@ -206,9 +233,9 @@ function MapInner(props: Props) {
       dragging.current = false;
       dragStart.current = null;
       if (node.type === "tag") {
-        const next = { ...tagOverrides, [node.id.slice(4)]: node.position };
-        setTagOverrides(next);
-        localStorage.setItem(TAG_KEY, JSON.stringify(next));
+        const tag = node.id.slice(4);
+        setTagOverrides({ ...tagOverrides, [tag]: node.position });
+        api("/api/tags/positions", { method: "PUT", body: JSON.stringify({ tag, ...node.position }) }).catch(() => {});
       } else if (node.type === "chunk") {
         onMoveChunk(node.id, node.position);
       }
@@ -244,7 +271,7 @@ function MapInner(props: Props) {
       className="!bg-transparent"
     >
       <Background variant={BackgroundVariant.Dots} gap={28} size={1.2} color="#2a3044" />
-      <Controls showInteractive={false} position="bottom-right" className="!mb-28 !mr-4 overflow-hidden rounded-xl border border-ink-700" />
+      <Controls showInteractive={false} position="bottom-right" className="!mb-28 !mr-4 overflow-hidden rounded-xl border border-ink-700 max-md:!mb-52 max-md:!mr-3" />
     </ReactFlow>
   );
 }

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ExternalLink, Link2, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import type { Chunk, ChunkLink } from "./useChunks";
+import { useIsPhone } from "./useIsPhone";
+import Sheet from "./Sheet";
 import { KIND_META, KIND_ORDER, domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
 
 type Props = {
@@ -108,6 +110,19 @@ function WhenField({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>
 }
 
 export default function DetailPanel(p: Props) {
+  const phone = useIsPhone();
+  if (phone) {
+    // Phones: a solid sheet over everything, instead of a see-through floating panel.
+    return (
+      <AnimatePresence>
+        {p.chunk && (
+          <Sheet key="sheet" full label={p.chunk.title ?? p.chunk.raw} onClose={p.onClose}>
+            <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}`} {...p} chunk={p.chunk} phone />
+          </Sheet>
+        )}
+      </AnimatePresence>
+    );
+  }
   return (
     <AnimatePresence>
       {p.chunk && (
@@ -119,14 +134,14 @@ export default function DetailPanel(p: Props) {
           transition={{ type: "spring", stiffness: 320, damping: 32 }}
           className="glass pointer-events-auto absolute right-4 top-4 z-20 flex max-h-[calc(100%-8rem)] w-[360px] flex-col rounded-3xl"
         >
-          <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}`} {...p} chunk={p.chunk} />
+          <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}`} {...p} chunk={p.chunk} phone={false} />
         </motion.aside>
       )}
     </AnimatePresence>
   );
 }
 
-function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, onFocus }: Props & { chunk: Chunk }) {
+function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, onFocus, phone }: Props & { chunk: Chunk; phone: boolean }) {
   const meta = kindMeta(chunk.kind);
   const [title, setTitle] = useState(chunk.title ?? "");
   const [raw, setRaw] = useState(chunk.raw);
@@ -158,7 +173,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
 
   return (
     <>
-      <div className="flex items-start gap-2 p-4 pb-2">
+      <div className={`flex items-start gap-2 p-4 pb-2 ${phone ? "pt-1" : ""}`}>
         <div className="flex-1">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
             <meta.icon className="size-3" />
@@ -170,11 +185,15 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => title.trim() && title !== chunk.title && save({ title: title.trim() })}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-            className="w-full bg-transparent text-lg font-semibold leading-tight tracking-tight outline-none"
+            className={`w-full bg-transparent font-semibold leading-tight tracking-tight outline-none ${phone ? "text-[22px]!" : "text-lg"}`}
             placeholder="Untitled"
           />
         </div>
-        <button onClick={onClose} className="rounded-lg p-1.5 text-ink-400 transition hover:bg-white/5 hover:text-ink-100" aria-label="Close">
+        <button
+          onClick={onClose}
+          className={`text-ink-400 transition hover:bg-white/5 hover:text-ink-100 ${phone ? "grid size-11 place-items-center rounded-full bg-ink-800" : "rounded-lg p-1.5"}`}
+          aria-label="Close"
+        >
           <X className="size-4" />
         </button>
       </div>
@@ -332,7 +351,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
         </Field>
       </div>
 
-      <div className="flex items-center gap-2 border-t border-white/5 p-3">
+      <div className={`flex items-center gap-2 border-t border-white/5 p-3 ${phone ? "bg-ink-850 px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] [&>button]:h-12 [&>button]:min-w-12 [&>button]:rounded-2xl [&>button:first-child]:text-base" : ""}`}>
         <button
           onClick={() => save({ done: !chunk.done })}
           className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-medium transition active:scale-[0.98] ${chunk.done ? "bg-ink-700 text-ink-200" : "bg-k-task/15 text-k-task hover:bg-k-task/25"}`}
