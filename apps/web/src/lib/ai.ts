@@ -73,7 +73,7 @@ Fields:
 - "kind": one of "note" (a fact or thought to remember), "reminder" (a nudge to do something at a specific time), "event" (something that happens at a time or over a span: a meeting, appointment, dinner, flight, class, party), "task" (a to-do, with or without a deadline), "list" (several items, e.g. groceries), "link" (mainly a URL to read/watch later), "idea" (a creative or business idea).
 - "title": 2-7 words, plain, no trailing period.
 - "summary": one short sentence, or null if the capture is already short.
-- "tags": 1-3 lowercase single-word or hyphenated topics. Strongly prefer reusing the user's existing tags when they fit, so related things cluster together.
+- "tags": 1-3 lowercase single-word or hyphenated topics saying what the capture is ABOUT (its subject, e.g. "garden", "design", "family", "health", "finance"). Never use generic labels such as "inbox", "note", "misc", "general", "other", "stuff", or the kind itself ("task", "reminder", "idea"...). If the capture is vague, infer the most likely subject from its words and context. Reuse one of the user's existing tags when it genuinely fits, so related things cluster together.
 - "when": for reminders, events, and tasks with a deadline, the time phrase copied EXACTLY from the capture, including any end time (e.g. "tomorrow at 3pm", "friday 2-4pm", "in 20 minutes", "next friday"). null otherwise.
 - "items": for lists, each item as a short string. [] otherwise.
 - "related": up to 3 of the user's recent captures that are clearly about the same thing, as {"id": "...", "reason": "3-6 words"}. [] if none. Only use ids from the list given.`;
@@ -175,6 +175,64 @@ function cleanTags(tags: string[]): string[] {
   return [...out];
 }
 
+/** Labels that say nothing about the subject; topics replace them. */
+const GENERIC_TAGS = new Set([
+  "inbox", "note", "notes", "misc", "miscellaneous", "general", "other", "others", "stuff", "random", "thought", "thoughts",
+  "reminder", "reminders", "task", "tasks", "todo", "todos", "event", "events", "list", "lists", "link", "links", "idea", "ideas",
+]);
+
+/** Keyword hints for common subjects, used when the AI is unavailable or vague. */
+const TOPICS: [string, RegExp][] = [
+  ["work", /\b(work|office|meeting|boss|client|clients|project|deadline|report|presentation|colleague|manager|standup|interview|invoice|slack)\b/i],
+  ["health", /\b(doctor|dentist|gp|hospital|clinic|medicine|meds|pills?|prescription|therapy|therapist|vaccine|sick|health|physio)\b/i],
+  ["fitness", /\b(gym|run|running|workout|exercise|yoga|swim|swimming|cycling|bike|hike|hiking|stretch|training|pilates)\b/i],
+  ["food", /\b(recipe|cook|cooking|dinner|lunch|breakfast|restaurant|meal|bake|baking|food|coffee|brunch)\b/i],
+  ["shopping", /\b(buy|groceries|grocery|shop|shopping|order|amazon|store|supermarket)\b/i],
+  ["finance", /\b(pay|bill|bills|rent|bank|tax|taxes|budget|money|salary|insurance|mortgage|loan|savings|invest|investing)\b/i],
+  ["home", /\b(house|home|clean|cleaning|laundry|garden|gardening|kitchen|repair|plumber|furniture|decorate|landlord|bins?)\b/i],
+  ["family", /\b(mum|mom|dad|mother|father|sister|brother|grandma|grandpa|nan|kids?|son|daughter|wife|husband|family|parents)\b/i],
+  ["friends", /\b(friends?|party|catch up|hang out|mate|mates)\b/i],
+  ["travel", /\b(flight|trip|travel|hotel|airport|holiday|vacation|passport|visa|train|airbnb|packing)\b/i],
+  ["learning", /\b(learn|learning|course|study|studying|class|lecture|exam|homework|tutorial|lesson)\b/i],
+  ["reading", /\b(read|reading|book|books|novel|article|kindle)\b/i],
+  ["watching", /\b(watch|movie|film|series|show|netflix|youtube|documentary|episode)\b/i],
+  ["music", /\b(song|songs|album|playlist|spotify|music|band|concert|gig|guitar|piano)\b/i],
+  ["podcast", /\b(podcast|podcasts)\b/i],
+  ["tech", /\b(code|coding|app|software|bug|server|deploy|api|computer|laptop|website|github|database|script)\b/i],
+  ["design", /\b(logo|design|sketch|figma|font|colou?rs?|brand|branding|mockup|illustration)\b/i],
+  ["car", /\b(car|mot|tyres?|tires?|fuel|petrol|garage|oil change)\b/i],
+  ["accounts", /\b(password|passwords|wifi|login|log in|account|accounts|pin code|2fa)\b/i],
+  ["energy", /\b(solar|electric|electricity|energy|boiler|heating|heat pump|gas bill)\b/i],
+  ["pets", /\b(dog|cat|vet|pet|pets|puppy|kitten)\b/i],
+  ["birthdays", /\b(birthday|birthdays|anniversary|gift|present)\b/i],
+];
+
+const STOPWORDS = new Set(
+  ("the a an and or but if then of to in on at by for with from into about over under this that these those it its is are was were be been " +
+    "i me my we our you your he she they them his her their remind remember dont forget need needs want wants should must could would " +
+    "get got make made do does did done go going have has had just maybe also really very some any more most next last today tomorrow " +
+    "tonight morning evening week month year monday tuesday wednesday thursday friday saturday sunday plan check look think try call email " +
+    "text send book pick write note thing things something test idea ideas todo task what when where which who why how").split(" "),
+);
+
+/** Guesses 1-2 subject tags from the words of a capture, in the order they appear. */
+export function guessTopics(text: string): string[] {
+  const clean = text.replace(/https?:\/\/\S+/g, " ");
+  const hits = TOPICS.map(([tag, re]) => ({ tag, at: clean.search(re) }))
+    .filter((h) => h.at >= 0)
+    .sort((a, b) => a.at - b.at)
+    .map((h) => h.tag);
+  if (hits.length) return hits.slice(0, 2);
+  // No known subject: fall back to the capture's most telling word (the last
+  // substantial non-filler word, which in short notes is usually the noun).
+  // Whole words only, so a word glued to digits (a password, a code) is never used.
+  const words = clean.toLowerCase().split(/[^a-z0-9'-]+/).filter((w) => /^[a-z][a-z'-]{3,}$/.test(w));
+  const pick = words.filter((w) => !STOPWORDS.has(w) && !/ly$/.test(w)).pop();
+  return pick ? [pick.replace(/'s$/, "")] : [];
+}
+
+const subjectTags = (tags: string[]) => tags.filter((t) => !GENERIC_TAGS.has(t));
+
 function titleFrom(text: string, timePhrase?: string) {
   let t = text.replace(/https?:\/\/\S+/g, "").replace(/#[\p{L}\p{N}_-]+/gu, "");
   if (timePhrase) t = t.replace(timePhrase, " ");
@@ -227,7 +285,13 @@ export function sortWithRules(input: SortInput): SortResult {
           ? `${items.slice(0, 2).map((i) => i.text).join(", ")}${items.length > 2 ? "…" : ""}`
           : titleFrom(text, kind === "reminder" || kind === "event" ? when?.phrase : undefined),
     summary: null,
-    tags: cleanTags([...hashtags, ...reused, ...(hashtags.length || reused.length ? [] : [kind === "note" ? "inbox" : `${kind}s`])].filter((t) => t)),
+    // Your own hashtags first, then matching existing tags, then a guessed subject;
+    // "inbox" only when there is nothing at all to go on.
+    tags: (() => {
+      const own = cleanTags([...hashtags, ...subjectTags(reused)]);
+      const tags = own.length ? own : cleanTags(guessTopics(text));
+      return tags.length ? tags : ["inbox"];
+    })(),
     dueAt: kind === "reminder" || kind === "event" || kind === "task" ? (when?.date ?? null) : null,
     endsAt: kind === "event" ? (when?.end ?? null) : null,
     allDay: (kind === "reminder" || kind === "event" || kind === "task") && Boolean(when?.allDay),
@@ -266,7 +330,8 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
       kind: (kind === "reminder" || kind === "event") && !dueAt ? "task" : kind,
       title: (parsed.title.trim() || fallback.title).replace(/[.]+$/, "").slice(0, 80),
       summary: parsed.summary?.trim().slice(0, 240) || null,
-      tags: cleanTags(parsed.tags).length ? cleanTags(parsed.tags) : fallback.tags,
+      // A model that only manages generic labels ("misc", "notes") gets the rules' subject guess instead.
+      tags: subjectTags(cleanTags(parsed.tags)).length ? subjectTags(cleanTags(parsed.tags)) : fallback.tags,
       dueAt,
       endsAt: kind === "event" ? (when?.end ?? null) : null,
       allDay: when?.allDay ?? false,
