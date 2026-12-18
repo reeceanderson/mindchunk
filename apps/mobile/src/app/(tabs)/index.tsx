@@ -12,7 +12,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-screens/experimental";
 import { scheduleOnRN } from "react-native-worklets";
 import { ChunkCard } from "@/components/ChunkCard";
 import { useChunks } from "@/lib/chunks";
@@ -74,8 +74,9 @@ export default function Capture() {
   }
 
   return (
-    <SafeAreaView style={s.screen} edges={["top"]}>
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 0}>
+    // Top and bottom insets, the bottom one including the tab bar, so the composer sits just above it.
+    <SafeAreaView style={s.screen} edges={{ top: true, bottom: true }}>
+      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={s.header}>
           <Text style={s.h1}>Capture</Text>
           <Text style={s.count}>{chunks.length} chunks</Text>
@@ -150,7 +151,14 @@ export default function Capture() {
                 {EXAMPLES[example]}
               </Animated.Text>
             )}
-            <TextInput value={text} onChangeText={setText} multiline style={s.input} accessibilityLabel="Capture a thought" />
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              multiline
+              style={s.input}
+              textAlignVertical="center"
+              accessibilityLabel="Capture a thought"
+            />
           </View>
           <Animated.View style={popStyle}>
             <Pressable onPress={send} disabled={!text.trim() || busy} style={[s.send, (!text.trim() || busy) && s.sendOff]} accessibilityLabel="Save">
@@ -177,10 +185,11 @@ const s = StyleSheet.create({
   empty: { alignItems: "center", paddingTop: 80, paddingHorizontal: 32, gap: 6 },
   emptyTitle: { color: C.text2, fontSize: 17, fontWeight: "600" },
   emptyText: { color: C.muted, fontSize: 14, textAlign: "center", lineHeight: 20 },
-  composer: { flexDirection: "row", alignItems: "flex-end", gap: 10, margin: 12, marginTop: 4, padding: 8, paddingLeft: 16, borderRadius: 24, backgroundColor: C.surface, borderWidth: 1, borderColor: C.borderSoft },
+  composer: { flexDirection: "row", alignItems: "flex-end", gap: 10, marginHorizontal: 12, marginTop: 4, marginBottom: 8, padding: 6, paddingLeft: 16, borderRadius: 24, backgroundColor: C.surface, borderWidth: 1, borderColor: C.borderSoft },
   inputWrap: { flex: 1, justifyContent: "center", minHeight: 40 },
-  input: { color: C.text, fontSize: 16, maxHeight: 140, paddingVertical: 9 },
-  placeholder: { position: "absolute", left: 0, right: 0, color: C.faint, fontSize: 16 },
+  // The input and the cycling placeholder share one box (same padding and line height), so they line up.
+  input: { color: C.text, fontSize: 16, lineHeight: 22, maxHeight: 140, paddingTop: 9, paddingBottom: 9, paddingHorizontal: 0, margin: 0, includeFontPadding: false },
+  placeholder: { position: "absolute", left: 0, right: 0, top: 9, color: C.faint, fontSize: 16, lineHeight: 22, includeFontPadding: false },
   send: { width: 40, height: 40, borderRadius: 14, backgroundColor: C.accent, alignItems: "center", justifyContent: "center" },
   sendOff: { backgroundColor: C.border },
   sendIcon: { color: "#fff", fontSize: 20, fontWeight: "700", marginTop: -2 },

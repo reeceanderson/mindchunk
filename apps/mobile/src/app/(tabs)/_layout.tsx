@@ -4,7 +4,8 @@ import { C } from "@/lib/theme";
 export default function TabsLayout() {
   return (
     <NativeTabs backgroundColor={C.surface} indicatorColor={C.surface2} tintColor={C.accent} labelStyle={{ selected: { color: C.text } }}>
-      <NativeTabs.Trigger name="index">
+      {/* Capture handles its own insets so its composer sits just above the tab bar. */}
+      <NativeTabs.Trigger name="index" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Capture</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "square.and.pencil", selected: "square.and.pencil" }} md="edit_note" />
       </NativeTabs.Trigger>
