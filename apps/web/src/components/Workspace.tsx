@@ -119,7 +119,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
     const el = e.currentTarget as HTMLElement | null;
     const small = e.type === "click" && !!el && el.offsetWidth < 80;
     const r = small || (!e.clientX && !e.clientY) ? el?.getBoundingClientRect() : null;
-    setActions({ id: target.id, x: r ? r.right - 300 : e.clientX, y: r ? r.bottom + 6 : e.clientY, nonce: Date.now() });
+    setActions({ id: target.id, x: r ? r.right - 340 : e.clientX, y: r ? r.bottom + 6 : e.clientY, nonce: Date.now() });
   };
 
   const openCard = (id: string, e: React.MouseEvent) => openMenu(e, { type: "chunk", id });
@@ -227,6 +227,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
       <CardActions
         target={actions}
         chunks={chunks}
+        links={links}
         onClose={closeActions}
         onUpdate={update}
         onDescribe={describe}
@@ -235,6 +236,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
           remove(id).catch(() => say("Couldn't delete it"));
         }}
         onOpen={(id) => (view === "map" ? focusOn(id) : setSelectedId(id))}
+        onShow={(id) => setActions((a) => a && { ...a, id })}
         onToast={say}
       />
       <AnimatePresence>

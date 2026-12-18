@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Copy, CornerUpLeft, Pencil, Plus, RefreshCw, Sparkles, Trash2, Undo2, X } from "lucide-react";
-import type { Chunk } from "./useChunks";
+import { Bell, CalendarDays, Check, ChevronRight, Copy, CornerUpLeft, ExternalLink, Link2, Pencil, Plus, RefreshCw, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import type { Chunk, ChunkLink } from "./useChunks";
 import { copyText } from "./ContextMenu";
-import { kindMeta, tagColor } from "./kinds";
+import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
+import { useNow } from "./useNow";
 import { cleanTag, groupTagsOf, leaveGroupTags, withFront } from "./groups";
 import { useIsPhone } from "./useIsPhone";
 import Sheet from "./Sheet";
@@ -15,17 +16,21 @@ export type ActionsTarget = { id: string; x: number; y: number; nonce: number };
 type Props = {
   target: ActionsTarget | null;
   chunks: Chunk[];
+  links: ChunkLink[];
   onClose: () => void;
   onUpdate: (id: string, patch: Partial<Chunk> & { resort?: boolean }) => Promise<unknown>;
   onDescribe: (id: string) => Promise<unknown>;
   onDelete: (id: string) => void;
   onOpen: (id: string) => void;
+  /** Show another capture in this same card (a connected one). */
+  onShow: (id: string) => void;
   onToast: (text: string) => void;
 };
 
 /**
- * Everything you can do to one capture: a bottom sheet on phones, a popover at the
- * pointer (or the ⋯ button) on bigger screens. Opened by ⋯, right-click or long-press.
+ * A capture's own little home page: what it is, the AI's take on it, its time, link,
+ * checklist and connections, with everything you can do to it underneath.
+ * A bottom sheet on phones, a popover at the pointer on bigger screens.
  */
 export default function CardActions(p: Props) {
   const phone = useIsPhone();
@@ -35,18 +40,18 @@ export default function CardActions(p: Props) {
       {p.target && chunk &&
         (phone ? (
           <Sheet key={p.target.nonce} label={`Actions for ${chunk.title ?? chunk.raw}`} onClose={p.onClose}>
-            <Body {...p} chunk={chunk} phone />
+            <Body key={chunk.id} {...p} chunk={chunk} phone />
           </Sheet>
         ) : (
-          <Popover key={p.target.nonce} x={p.target.x} y={p.target.y} onClose={p.onClose} label={`Actions for ${chunk.title ?? chunk.raw}`}>
-            <Body {...p} chunk={chunk} phone={false} />
+          <Popover key={p.target.nonce} id={chunk.id} x={p.target.x} y={p.target.y} onClose={p.onClose} label={`Actions for ${chunk.title ?? chunk.raw}`}>
+            <Body key={chunk.id} {...p} chunk={chunk} phone={false} />
           </Popover>
         ))}
     </AnimatePresence>
   );
 }
 
-function Popover({ x, y, onClose, label, children }: { x: number; y: number; onClose: () => void; label: string; children: React.ReactNode }) {
+function Popover({ id, x, y, onClose, label, children }: { id: string; x: number; y: number; onClose: () => void; label: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -56,7 +61,7 @@ function Popover({ x, y, onClose, label, children }: { x: number; y: number; onC
     if (!el) return;
     const r = el.getBoundingClientRect();
     setPos({ left: Math.max(12, Math.min(x, window.innerWidth - r.width - 12)), top: Math.max(12, Math.min(y, window.innerHeight - r.height - 12)) });
-  }, [x, y]);
+  }, [x, y, id]);
 
   useEffect(() => {
     const away = (e: Event) => !ref.current?.contains(e.target as Node) && onClose();
@@ -81,7 +86,7 @@ function Popover({ x, y, onClose, label, children }: { x: number; y: number; onC
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: "spring", stiffness: 500, damping: 34 }}
       style={{ left: pos.left, top: pos.top, transformOrigin: "top left" }}
-      className="glass fixed z-50 flex max-h-[calc(100vh-24px)] w-[300px] flex-col rounded-2xl border border-white/10 !bg-ink-850/[0.97] shadow-2xl shadow-black/50"
+      className="glass fixed z-50 flex max-h-[calc(100vh-24px)] w-[340px] flex-col overflow-hidden rounded-2xl border border-white/10 !bg-ink-850/[0.97] shadow-2xl shadow-black/50"
     >
       {children}
     </motion.div>
@@ -121,10 +126,12 @@ function Description({ chunk, onDescribe, phone }: { chunk: Chunk; onDescribe: (
   return null;
 }
 
-function Body({ chunk, chunks, onClose, onUpdate, onDescribe, onDelete, onOpen, onToast, phone }: Props & { chunk: Chunk; phone: boolean }) {
+function Body({ chunk, chunks, links, onClose, onUpdate, onDescribe, onDelete, onOpen, onShow, onToast, phone }: Props & { chunk: Chunk; phone: boolean }) {
   const meta = kindMeta(chunk.kind);
+  const now = useNow();
   const groups = useMemo(() => groupTagsOf(chunks), [chunks]);
   const current = chunk.tags[0] && groups.has(chunk.tags[0]) ? chunk.tags[0] : null;
+  const [moving, setMoving] = useState(false);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [armed, setArmed] = useState(false);
@@ -133,6 +140,15 @@ function Body({ chunk, chunks, onClose, onUpdate, onDescribe, onDelete, onOpen, 
   useEffect(() => {
     if (!phone) firstRef.current?.focus();
   }, [phone]);
+
+  const related = useMemo(() => {
+    const byId = new Map(chunks.map((c) => [c.id, c]));
+    return links
+      .filter((l) => l.a === chunk.id || l.b === chunk.id)
+      .map((l) => byId.get(l.a === chunk.id ? l.b : l.a))
+      .filter((c): c is Chunk => Boolean(c))
+      .slice(0, 4);
+  }, [links, chunks, chunk.id]);
 
   const save = (patch: Partial<Chunk> & { resort?: boolean }) => onUpdate(chunk.id, patch).catch(() => onToast("Couldn't save that"));
   const done = (fn: () => void) => () => {
@@ -144,142 +160,248 @@ function Body({ chunk, chunks, onClose, onUpdate, onDescribe, onDelete, onOpen, 
   if (current && !list.some((g) => g.t === current)) list.unshift({ t: current, n: groups.get(current)! });
   list.sort((a, b) => (a.t === current ? -1 : b.t === current ? 1 : 0));
 
-  const tile = `flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-ink-800 text-xs text-ink-200 transition hover:bg-ink-700 active:scale-[0.97] ${phone ? "h-[68px]" : "h-16"}`;
-  const row = `flex w-full items-center gap-3 px-3.5 text-left text-ink-100 transition hover:bg-white/[0.04] ${phone ? "h-12 text-[15px]" : "h-10 text-sm"}`;
+  const due = chunk.due_at ? new Date(chunk.due_at) : null;
+  const overdue = due && !chunk.done && due.getTime() < now;
+  const shown = chunk.items.slice(0, 8);
+  const ticked = chunk.items.filter((i) => i.done).length;
+
+  const text = phone ? "text-[15px]" : "text-[13px]";
+  const label = "mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-ink-400";
+  const tool = `flex flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] text-ink-300 transition hover:bg-white/[0.06] hover:text-ink-100 active:scale-[0.96] ${phone ? "h-14" : "h-12"}`;
+  const row = `flex w-full items-center gap-3 px-3 text-left text-ink-100 transition hover:bg-white/[0.04] ${phone ? "h-12 text-[15px]" : "h-9 text-[13px]"}`;
 
   return (
-    <div className={`scroll-thin flex min-h-0 flex-col gap-4 overflow-y-auto ${phone ? "px-4 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-1" : "p-3"}`}>
-      <div className="px-1">
-        <div className="text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
-          {meta.label}
-        </div>
-        <div className={`line-clamp-2 font-semibold leading-snug ${phone ? "text-lg" : "text-[15px]"}`}>{chunk.title ?? chunk.raw}</div>
-        <Description chunk={chunk} onDescribe={onDescribe} phone={phone} />
-      </div>
-
-      <div className="grid grid-cols-4 gap-2">
-        <button ref={firstRef} onClick={done(() => save({ done: !chunk.done }))} className={tile} style={{ color: chunk.done ? undefined : "#34d399" }}>
-          {chunk.done ? <Undo2 className="size-5" /> : <Check className="size-5" />}
-          {chunk.done ? "Not done" : "Done"}
-        </button>
-        <button
-          onClick={done(() => copyText(chunk.raw).then((ok) => onToast(ok ? "Copied" : "Couldn't copy")))}
-          className={tile}
-        >
-          <Copy className="size-5" />
-          Copy
-        </button>
-        <button onClick={done(() => save({ resort: true }))} className={tile}>
-          <RefreshCw className="size-5" />
-          Re-sort
-        </button>
-        <button onClick={done(() => onOpen(chunk.id))} className={tile}>
-          <Pencil className="size-5" />
-          Edit
-        </button>
-      </div>
-
-      <section>
-        <h3 className="mb-2 px-1 text-xs font-medium text-ink-400">Move to group</h3>
-        <div className="overflow-hidden rounded-2xl bg-ink-800 [&>*+*]:border-t [&>*+*]:border-ink-700/70">
-          {list.map(({ t, n }) => (
-            <button
-              key={t}
-              disabled={t === current}
-              onClick={done(() => {
-                save({ tags: withFront(chunk.tags, t) });
-                onToast(`Moved to #${t}`);
-              })}
-              className={`${row} disabled:cursor-default`}
-              style={t === current ? { background: tagColor(t, 0.1) } : undefined}
-            >
-              <span className="size-2 shrink-0 rounded-full" style={{ background: tagColor(t) }} />
-              <span className="flex-1 truncate">#{t}</span>
-              <span className="text-xs" style={{ color: t === current ? tagColor(t) : "#9aa1ba" }}>
-                {t === current ? "Current" : n}
-              </span>
-            </button>
-          ))}
-          {naming ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const t = cleanTag(name);
-                if (!t) return;
-                save({ tags: withFront(chunk.tags, t) });
-                onToast(`Moved to new group #${t}`);
-                onClose();
-              }}
-              className={`flex items-center gap-2 px-3.5 ${phone ? "h-14" : "h-11"}`}
-            >
-              <span className="text-ink-400">#</span>
-              <input
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="group name"
-                aria-label="New group name"
-                className="min-w-0 flex-1 bg-transparent text-ink-100 outline-none placeholder:text-ink-600"
-              />
-              <button type="submit" disabled={!cleanTag(name)} className="rounded-lg bg-white/90 px-3 py-1.5 text-xs font-medium text-ink-950 disabled:opacity-40">
-                Create
-              </button>
-            </form>
-          ) : (
-            <button onClick={() => setNaming(true)} className={`${row} text-ink-300`}>
-              <Plus className="size-4 shrink-0" />
-              New group…
-            </button>
-          )}
-          {current && (
-            <button
-              onClick={done(() => {
-                save({ tags: leaveGroupTags(chunk, groups) });
-                onToast(`Took it out of #${current}`);
-              })}
-              className={`${row} text-ink-300`}
-            >
-              <CornerUpLeft className="size-4 shrink-0" />
-              Take out of #{current}
-            </button>
-          )}
-        </div>
-      </section>
-
-      {chunk.tags.length > 0 && (
-        <section>
-          <h3 className="mb-2 px-1 text-xs font-medium text-ink-400">Tags</h3>
-          <div className="flex flex-wrap gap-1.5 px-1">
-            {chunk.tags.map((t) => (
-              <button
-                key={t}
-                onClick={() => save({ tags: chunk.tags.filter((x) => x !== t) })}
-                aria-label={`Remove tag ${t}`}
-                className={`flex items-center gap-1 rounded-full border px-2.5 transition hover:brightness-125 ${phone ? "h-9 text-sm" : "h-7 text-xs"}`}
-                style={{ color: tagColor(t), borderColor: tagColor(t, 0.35), background: tagColor(t, 0.08) }}
-              >
-                #{t}
-                <X className="size-3 opacity-60" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <button
-        onClick={() => {
-          if (!armed) return setArmed(true);
-          onDelete(chunk.id);
-          onToast("Deleted");
-          onClose();
-        }}
-        className={`flex items-center justify-center gap-2 rounded-2xl text-sm font-medium transition ${phone ? "h-12" : "h-10"} ${
-          armed ? "bg-rose-500/25 text-rose-100" : "bg-rose-500/10 text-rose-300 hover:bg-rose-500/15"
-        }`}
+    <div className={`scroll-thin flex min-h-0 flex-col overflow-y-auto ${phone ? "pb-[calc(env(safe-area-inset-bottom)+16px)]" : ""}`}>
+      {/* Hero: the link's picture when there is one, else a wash in the kind's colour. */}
+      {chunk.link_image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={chunk.link_image} alt="" className={`w-full object-cover ${phone ? "aspect-[2.4]" : "aspect-[2.2] rounded-t-2xl"}`} />
+      ) : null}
+      <header
+        className={`px-4 pb-3 ${chunk.link_image ? "pt-3" : phone ? "pt-1" : "pt-4"}`}
+        style={chunk.link_image ? undefined : { background: `linear-gradient(180deg, ${meta.color}14, transparent)` }}
       >
-        <Trash2 className="size-4" />
-        {armed ? (phone ? "Tap again to delete" : "Click again to delete") : "Delete"}
-      </button>
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="flex items-center gap-1 rounded-full px-2 py-0.5 uppercase tracking-wider" style={{ color: meta.color, background: `${meta.color}1a` }}>
+            <meta.icon className="size-3" />
+            {meta.label}
+          </span>
+          {current && (
+            <span className="rounded-full px-2 py-0.5" style={{ color: tagColor(current), background: tagColor(current, 0.12) }}>
+              #{current}
+            </span>
+          )}
+          <span className="ml-auto text-ink-400">
+            {relativeTime(chunk.created_at, now)} · via {chunk.source}
+          </span>
+        </div>
+        <h2 className={`mt-2 font-semibold leading-snug ${phone ? "text-xl" : "text-[17px]"} ${chunk.done ? "text-ink-400 line-through" : ""}`}>{chunk.title ?? chunk.raw}</h2>
+        <Description chunk={chunk} onDescribe={onDescribe} phone={phone} />
+      </header>
+
+      <div className={`flex flex-col gap-4 px-3 ${phone ? "pb-2" : "pb-3"}`}>
+        {/* At a glance: only the facts this capture has. */}
+        {(due || chunk.url) && (
+          <div className="overflow-hidden rounded-2xl bg-ink-800/80 [&>*+*]:border-t [&>*+*]:border-ink-700/70">
+            {due && (
+              <button onClick={done(() => onOpen(chunk.id))} className={row} title="Change the time">
+                {chunk.kind === "event" ? <CalendarDays className="size-4 shrink-0 text-k-event" /> : <Bell className="size-4 shrink-0 text-k-reminder" />}
+                <span className="min-w-0 flex-1 truncate">
+                  {chunk.all_day ? `${due.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · all day` : formatWhen(chunk.due_at!)}
+                  {chunk.ends_at && !chunk.all_day && ` – ${new Date(chunk.ends_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}
+                </span>
+                <span className={`shrink-0 text-xs ${overdue ? "text-rose-300" : "text-ink-400"}`}>
+                  {chunk.done ? "done" : overdue ? "overdue" : relativeTime(chunk.due_at!, now)}
+                </span>
+              </button>
+            )}
+            {chunk.url && (
+              <a href={chunk.url} target="_blank" rel="noreferrer" className={row}>
+                <Link2 className="size-4 shrink-0 text-k-link" />
+                <span className="min-w-0 flex-1 truncate">{chunk.link_title ?? domainOf(chunk.url)}</span>
+                <ExternalLink className="size-3.5 shrink-0 text-ink-400" />
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex gap-1 rounded-2xl bg-ink-800/80 p-1">
+          <button ref={firstRef} onClick={done(() => save({ done: !chunk.done }))} className={tool} style={chunk.done ? undefined : { color: "#34d399" }}>
+            {chunk.done ? <Undo2 className="size-[18px]" /> : <Check className="size-[18px]" />}
+            {chunk.done ? "Undo" : "Done"}
+          </button>
+          <button onClick={done(() => onOpen(chunk.id))} className={tool}>
+            <Pencil className="size-[18px]" />
+            Edit
+          </button>
+          <button onClick={done(() => copyText(chunk.raw).then((ok) => onToast(ok ? "Copied" : "Couldn't copy")))} className={tool}>
+            <Copy className="size-[18px]" />
+            Copy
+          </button>
+          <button onClick={done(() => save({ resort: true }))} className={tool}>
+            <RefreshCw className="size-[18px]" />
+            Re-sort
+          </button>
+          <button
+            onClick={() => {
+              if (!armed) return setArmed(true);
+              onDelete(chunk.id);
+              onToast("Deleted");
+              onClose();
+            }}
+            className={`${tool} ${armed ? "bg-rose-500/20 !text-rose-100" : "!text-rose-300"}`}
+          >
+            <Trash2 className="size-[18px]" />
+            {armed ? "Sure?" : "Delete"}
+          </button>
+        </div>
+
+        {chunk.items.length > 0 && (
+          <section>
+            <h3 className={label}>
+              Checklist · {ticked}/{chunk.items.length}
+            </h3>
+            <ul className="overflow-hidden rounded-2xl bg-ink-800/80 py-1">
+              {shown.map((it, i) => (
+                <li key={i}>
+                  <button
+                    role="checkbox"
+                    aria-checked={it.done}
+                    onClick={() => save({ items: chunk.items.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
+                    className={`flex w-full items-center gap-2.5 px-3 text-left transition hover:bg-white/[0.04] ${phone ? "min-h-11" : "min-h-8"} ${text}`}
+                  >
+                    <span className={`grid shrink-0 place-items-center rounded-md border transition ${phone ? "size-5" : "size-4"} ${it.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600"}`}>
+                      {it.done && <Check className="size-3" strokeWidth={3} />}
+                    </span>
+                    <span className={it.done ? "text-ink-400 line-through" : "text-ink-200"}>{it.text}</span>
+                  </button>
+                </li>
+              ))}
+              {chunk.items.length > shown.length && (
+                <li>
+                  <button onClick={done(() => onOpen(chunk.id))} className="w-full px-3 py-1.5 text-left text-xs text-ink-400 hover:text-ink-100">
+                    +{chunk.items.length - shown.length} more…
+                  </button>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
+
+        {related.length > 0 && (
+          <section>
+            <h3 className={label}>Connected</h3>
+            <div className="flex flex-col gap-1">
+              {related.map((r) => {
+                const m = kindMeta(r.kind);
+                return (
+                  <button key={r.id} onClick={() => onShow(r.id)} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.05] ${text}`}>
+                    <m.icon className="size-3.5 shrink-0" style={{ color: m.color }} />
+                    <span className="min-w-0 flex-1 truncate text-ink-200">{r.title ?? r.raw}</span>
+                    <ChevronRight className="size-3.5 shrink-0 text-ink-600" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Group and tags */}
+        <section>
+          <button onClick={() => setMoving(!moving)} aria-expanded={moving} className={`flex w-full items-center gap-2 rounded-2xl bg-ink-800/80 px-3 text-left transition hover:bg-ink-700/70 ${phone ? "h-12 text-[15px]" : "h-10 text-[13px]"}`}>
+            <span className="text-ink-400">Group</span>
+            <span className="min-w-0 flex-1 truncate" style={{ color: current ? tagColor(current) : undefined }}>
+              {current ? `#${current}` : "None"}
+            </span>
+            <span className="text-xs text-ink-400">Move</span>
+            <ChevronRight className={`size-4 text-ink-400 transition-transform ${moving ? "rotate-90" : ""}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {moving && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                <div className="mt-1.5 overflow-hidden rounded-2xl bg-ink-800/80 [&>*+*]:border-t [&>*+*]:border-ink-700/70">
+                  {list
+                    .filter(({ t }) => t !== current)
+                    .map(({ t, n }) => (
+                      <button
+                        key={t}
+                        onClick={done(() => {
+                          save({ tags: withFront(chunk.tags, t) });
+                          onToast(`Moved to #${t}`);
+                        })}
+                        className={row}
+                      >
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: tagColor(t) }} />
+                        <span className="flex-1 truncate">#{t}</span>
+                        <span className="text-xs text-ink-400">{n}</span>
+                      </button>
+                    ))}
+                  {naming ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const t = cleanTag(name);
+                        if (!t) return;
+                        save({ tags: withFront(chunk.tags, t) });
+                        onToast(`Moved to new group #${t}`);
+                        onClose();
+                      }}
+                      className={`flex items-center gap-2 px-3 ${phone ? "h-14" : "h-11"}`}
+                    >
+                      <span className="text-ink-400">#</span>
+                      <input
+                        autoFocus
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="group name"
+                        aria-label="New group name"
+                        className="min-w-0 flex-1 bg-transparent text-ink-100 outline-none placeholder:text-ink-600"
+                      />
+                      <button type="submit" disabled={!cleanTag(name)} className="rounded-lg bg-white/90 px-3 py-1.5 text-xs font-medium text-ink-950 disabled:opacity-40">
+                        Create
+                      </button>
+                    </form>
+                  ) : (
+                    <button onClick={() => setNaming(true)} className={`${row} text-ink-300`}>
+                      <Plus className="size-4 shrink-0" />
+                      New group…
+                    </button>
+                  )}
+                  {current && (
+                    <button
+                      onClick={done(() => {
+                        save({ tags: leaveGroupTags(chunk, groups) });
+                        onToast(`Took it out of #${current}`);
+                      })}
+                      className={`${row} text-ink-300`}
+                    >
+                      <CornerUpLeft className="size-4 shrink-0" />
+                      Take out of #{current}
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {chunk.tags.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5 px-1">
+              {chunk.tags.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => save({ tags: chunk.tags.filter((x) => x !== t) })}
+                  aria-label={`Remove tag ${t}`}
+                  className={`group flex items-center gap-1 rounded-full border px-2.5 transition hover:brightness-125 ${phone ? "h-9 text-sm" : "h-7 text-xs"}`}
+                  style={{ color: tagColor(t), borderColor: tagColor(t, 0.35), background: tagColor(t, 0.08) }}
+                >
+                  #{t}
+                  <X className="size-3 opacity-50 group-hover:opacity-100" />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
