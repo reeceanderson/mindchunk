@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { CalendarX2, ChevronLeft, ChevronRight, Check, Inbox } from "lucide-react";
 import type { Chunk, Schedule } from "./useChunks";
 import { kindMeta } from "./kinds";
-import type { OpenMenu } from "./ContextMenu";
 import { useNow } from "./useNow";
 import {
   addDays,
@@ -29,11 +28,11 @@ type Patch = { due_at?: string | null; ends_at?: string | null; all_day?: boolea
 type Props = {
   chunks: Chunk[];
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  /** Opens a capture's actions card. */
+  onSelect: (id: string, e: React.MouseEvent) => void;
   onSchedule: (id: string, patch: Patch) => void;
   onCreateAt: (text: string, schedule: Schedule) => Promise<unknown>;
   sidebarOpen: boolean;
-  onMenu: OpenMenu;
 };
 
 type Mode = "month" | "week";
@@ -60,7 +59,7 @@ function useNarrow() {
   );
 }
 
-export default function CalendarView({ chunks, selectedId, onSelect, onSchedule, onCreateAt, sidebarOpen, onMenu }: Props) {
+export default function CalendarView({ chunks, selectedId, onSelect, onSchedule, onCreateAt, sidebarOpen }: Props) {
   const now = useNow();
   const narrow = useNarrow();
   const [mode, setMode] = useState<Mode>("week");
@@ -207,7 +206,6 @@ export default function CalendarView({ chunks, selectedId, onSelect, onSchedule,
                 byDay={byDay}
                 selectedId={selectedId}
                 onSelect={onSelect}
-                onMenu={onMenu}
                 onDragStart={startDrag}
                 onDrop={dropOnDay}
                 onMore={(d) => {
@@ -224,7 +222,6 @@ export default function CalendarView({ chunks, selectedId, onSelect, onSchedule,
                 selectedId={selectedId}
                 drag={drag}
                 onSelect={onSelect}
-                onMenu={onMenu}
                 onDragStart={startDrag}
                 onDropAt={dropAt}
                 onDropAllDay={dropAllDay}
@@ -244,7 +241,7 @@ export default function CalendarView({ chunks, selectedId, onSelect, onSchedule,
         </AnimatePresence>
       </section>
 
-      {!selectedId && <Tray chunks={unscheduled} selectedId={selectedId} onSelect={onSelect} onMenu={onMenu} onDragStart={startDrag} onDrop={dropUnschedule} />}
+      {!selectedId && <Tray chunks={unscheduled} selectedId={selectedId} onSelect={onSelect} onDragStart={startDrag} onDrop={dropUnschedule} />}
 
       <AnimatePresence>
         {quick && (
@@ -271,8 +268,7 @@ function MonthGrid(p: {
   now: number;
   byDay: Map<string, Chunk[]>;
   selectedId: string | null;
-  onSelect: (id: string) => void;
-  onMenu: OpenMenu;
+  onSelect: (id: string, e: React.MouseEvent) => void;
   onDragStart: (e: DragEvent, c: Chunk) => void;
   onDrop: (day: Date) => void;
   onMore: (day: Date) => void;
@@ -322,7 +318,7 @@ function MonthGrid(p: {
                 {d.getDate()}
               </span>
               {shown.map((c) => (
-                <Chip key={c.id} chunk={c} selected={c.id === p.selectedId} onSelect={p.onSelect} onMenu={p.onMenu} onDragStart={p.onDragStart} />
+                <Chip key={c.id} chunk={c} selected={c.id === p.selectedId} onSelect={p.onSelect} onDragStart={p.onDragStart} />
               ))}
               {items.length > shown.length && (
                 <button
@@ -347,13 +343,11 @@ function Chip({
   chunk,
   selected,
   onSelect,
-  onMenu,
   onDragStart,
 }: {
   chunk: Chunk;
   selected: boolean;
-  onSelect: (id: string) => void;
-  onMenu: OpenMenu;
+  onSelect: (id: string, e: React.MouseEvent) => void;
   onDragStart: (e: DragEvent, c: Chunk) => void;
 }) {
   const color = kindMeta(chunk.kind).color;
@@ -361,13 +355,9 @@ function Chip({
     <button
       draggable
       onDragStart={(e) => onDragStart(e, chunk)}
-      onContextMenu={(e) => {
-        e.stopPropagation();
-        onMenu(e, { type: "chunk", id: chunk.id });
-      }}
       onClick={(e) => {
         e.stopPropagation();
-        onSelect(chunk.id);
+        onSelect(chunk.id, e);
       }}
       className={`chip-in flex w-full min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11.5px] leading-tight text-ink-100 ring-1 transition ${
         selected ? "ring-white/40" : "ring-transparent hover:ring-white/15"
@@ -423,8 +413,7 @@ function WeekGrid(p: {
   byDay: Map<string, Chunk[]>;
   selectedId: string | null;
   drag: React.RefObject<Drag | null>;
-  onSelect: (id: string) => void;
-  onMenu: OpenMenu;
+  onSelect: (id: string, e: React.MouseEvent) => void;
   onDragStart: (e: DragEvent, c: Chunk) => void;
   onDropAt: (day: Date, minutes: number) => void;
   onDropAllDay: (day: Date) => void;
@@ -517,7 +506,7 @@ function WeekGrid(p: {
                 }`}
               >
                 {items.map((c) => (
-                  <Chip key={c.id} chunk={c} selected={c.id === p.selectedId} onSelect={p.onSelect} onMenu={p.onMenu} onDragStart={p.onDragStart} />
+                  <Chip key={c.id} chunk={c} selected={c.id === p.selectedId} onSelect={p.onSelect} onDragStart={p.onDragStart} />
                 ))}
               </div>
             );
@@ -579,13 +568,9 @@ function WeekGrid(p: {
                       draggable={resizing?.id !== c.id}
                       onDragStart={(e) => p.onDragStart(e, c)}
                       onDragEnd={() => setGhost(null)}
-                      onContextMenu={(e) => {
-                        e.stopPropagation();
-                        p.onMenu(e, { type: "chunk", id: c.id });
-                      }}
                       onClick={(e) => {
                         e.stopPropagation();
-                        p.onSelect(c.id);
+                        p.onSelect(c.id, e);
                       }}
                       className={`chip-in group absolute z-20 overflow-hidden rounded-lg transition-[top,height,left,width] duration-200 border-l-[3px] px-2 py-1 text-left text-[11.5px] leading-tight shadow-md shadow-black/30 ring-1 ${
                         c.id === p.selectedId ? "ring-white/50" : "ring-white/[0.06] hover:ring-white/20"
@@ -641,8 +626,7 @@ function WeekGrid(p: {
 function Tray(p: {
   chunks: Chunk[];
   selectedId: string | null;
-  onSelect: (id: string) => void;
-  onMenu: OpenMenu;
+  onSelect: (id: string, e: React.MouseEvent) => void;
   onDragStart: (e: DragEvent, c: Chunk) => void;
   onDrop: () => void;
 }) {
@@ -684,8 +668,7 @@ function Tray(p: {
               <button
                 draggable
                 onDragStart={(e) => p.onDragStart(e, c)}
-                onClick={() => p.onSelect(c.id)}
-                onContextMenu={(e) => p.onMenu(e, { type: "chunk", id: c.id })}
+                onClick={(e) => p.onSelect(c.id, e)}
                 className={`flex w-full cursor-grab items-start gap-2 rounded-xl border bg-ink-850/80 px-2.5 py-2 text-left text-[12.5px] leading-snug text-ink-100 transition active:cursor-grabbing ${
                   c.id === p.selectedId ? "border-white/30" : "border-white/[0.06] hover:border-white/15"
                 }`}

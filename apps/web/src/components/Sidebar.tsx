@@ -21,7 +21,8 @@ type Props = {
   onKind: (k: string | null) => void;
   tag: string | null;
   onTag: (t: string | null) => void;
-  onFocus: (id: string) => void;
+  /** Opens a capture's actions card. */
+  onFocus: (id: string, e: React.MouseEvent) => void;
   onSettings: () => void;
   searchRef: React.RefObject<HTMLInputElement | null>;
   collapsed: boolean;
@@ -166,7 +167,6 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
                           layout
                           whileTap={{ scale: 0.94 }}
                           onClick={() => p.onTag(on ? null : t)}
-                          onContextMenu={(e) => p.onMenu(e, { type: "tag", tag: t })}
                           className="rounded-full border px-2 py-0.5 text-xs transition"
                           style={{
                             color: tagColor(t),
@@ -200,8 +200,7 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
                             exit={{ opacity: 0, x: -8 }}
                           >
                             <button
-                              onClick={() => p.onFocus(c.id)}
-                              onContextMenu={(e) => p.onMenu(e, { type: "chunk", id: c.id })}
+                              onClick={(e) => p.onFocus(c.id, e)}
                               className="w-full rounded-lg px-2 py-1.5 text-left transition hover:bg-white/[0.04]"
                             >
                               <div className="truncate text-sm text-ink-200">{c.title ?? c.raw}</div>

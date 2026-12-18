@@ -5,13 +5,14 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Loader2, MoreHorizontal } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import type { OpenMenu } from "./ContextMenu";
+
+type OpenMenuEvent = (e: Parameters<OpenMenu>[0]) => void;
 import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
 import { cleanTag, groupByTag, leaveGroupTags, suggestTag, withFront } from "./groups";
 
 type Props = {
   chunks: Chunk[];
   selectedId: string | null;
-  onSelect: (id: string) => void;
   sidebarOpen: boolean;
   onMenu: OpenMenu;
   /** Saves a chunk's new tag list; the first tag decides its group. */
@@ -28,7 +29,7 @@ type Naming = { a: string; b: string; x: number; y: number; value: string };
  * that reflows smoothly. Cards can be dragged into a group, out of one (onto
  * "Everything else"), or onto a loose card to start a new group with it.
  */
-export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, onMenu, onRetag, onToast, onItems }: Props) {
+export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRetag, onToast, onItems }: Props) {
   const groups = useMemo(() => groupByTag(chunks), [chunks]);
   const groupTags = useMemo(() => new Set(groups.flatMap((g) => (g.tag ? [g.tag] : []))), [groups]);
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks]);
@@ -151,7 +152,6 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, on
               >
                 <button
                   onClick={() => fold(g.key)}
-                  onContextMenu={(e) => g.tag && onMenu(e, { type: "tag", tag: g.tag })}
                   aria-expanded={open}
                   className={`flex w-full items-center gap-2 py-2.5 text-left max-md:min-h-11 ${g.tag ? "px-1.5" : "px-3"}`}
                 >
@@ -211,7 +211,6 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, on
                                   chunk={c}
                                   index={i}
                                   selected={c.id === selectedId}
-                                  onClick={() => onSelect(c.id)}
                                   onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
                                   onToggleItem={(i) => onItems(c.id, c.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
                                 />
@@ -318,15 +317,14 @@ function Card({
   chunk,
   index,
   selected,
-  onClick,
   onMenu,
   onToggleItem,
 }: {
   chunk: Chunk;
   index: number;
   selected: boolean;
-  onClick: () => void;
-  onMenu: (e: React.MouseEvent) => void;
+  /** Opens the card's actions: from a click, a key press or its ⋯ button. */
+  onMenu: OpenMenuEvent;
   onToggleItem: (index: number) => void;
 }) {
   const meta = kindMeta(chunk.kind);
@@ -339,7 +337,7 @@ function Card({
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onClick();
+          onMenu({ clientX: 0, clientY: 0, preventDefault: () => {}, type: "click", currentTarget: e.currentTarget });
         }
       }}
       initial={{ opacity: 0, y: 20, scale: 0.97 }}
@@ -347,8 +345,7 @@ function Card({
       exit={{ opacity: 0, scale: 0.9 }}
       transition={{ type: "spring", stiffness: 260, damping: 26, delay: Math.min(index, 12) * 0.025 }}
       whileHover={{ y: -2 }}
-      onClick={onClick}
-      onContextMenu={onMenu}
+      onClick={onMenu}
       className={`group relative block w-full cursor-pointer overflow-hidden rounded-2xl border bg-ink-850/80 text-left shadow-lg shadow-black/20 transition-colors ${
         selected ? "border-white/30" : "border-white/[0.06] hover:border-white/15"
       }`}

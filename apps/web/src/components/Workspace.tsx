@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Filter, FilterX, Hash, Trash2 } from "lucide-react";
 import type { User } from "@/lib/auth";
 import { useChunks, api, type Chunk } from "./useChunks";
 import MindMap from "./MindMap";
@@ -14,14 +13,13 @@ import DetailPanel from "./DetailPanel";
 import FeedView from "./FeedView";
 import CalendarView from "./CalendarView";
 import PlanAgenda from "./PlanAgenda";
-import MapPeek from "./MapPeek";
 import { useIsPhone } from "./useIsPhone";
 import SettingsDialog from "./SettingsDialog";
-import ContextMenu, { copyText, type MenuItem, type MenuState, type OpenMenu } from "./ContextMenu";
+import type { OpenMenu } from "./ContextMenu";
 import CardActions, { type ActionsTarget } from "./CardActions";
 
 export default function Workspace({ user, initialView = "map" }: { user: User; initialView?: View }) {
-  const { chunks, links, create, update, remove, connect, removeTag } = useChunks();
+  const { chunks, links, create, update, remove, connect } = useChunks();
   const [view, setViewState] = useState<View>(initialView);
   const setView = useCallback((v: View) => {
     setViewState(v);
@@ -35,10 +33,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [settings, setSettings] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [menu, setMenu] = useState<MenuState | null>(null);
   const [actions, setActions] = useState<ActionsTarget | null>(null);
-  // On a phone, tapping a map bubble shows a small preview first; "Open" shows the full sheet.
-  const [peek, setPeek] = useState(false);
   const phone = useIsPhone();
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const captureRef = useRef<HTMLTextAreaElement>(null);
@@ -92,7 +87,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
   const feedChunks = useMemo(() => chunks.filter(matches), [chunks, matches]);
 
   const focusOn = useCallback((id: string) => {
-    setPeek(false);
     setSelectedId(id);
     setFocus({ id, nonce: Date.now() });
   }, []);
@@ -115,48 +109,20 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
     setToast({ text, id });
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2200);
   }, []);
-  const closeMenu = useCallback(() => setMenu(null), []);
   const closeActions = useCallback(() => setActions(null), []);
 
-  // The right-click menu: what it offers depends on whether a bubble or a tag was clicked.
+  // Opens a capture's actions card. A small button (⋯) or a key press anchors it under the
+  // element; a click on a feed card or a map bubble opens it where you clicked.
   const openMenu: OpenMenu = (e, target) => {
     e.preventDefault();
-    const items: MenuItem[] = [];
-    const copy = (text: string, what: string) => copyText(text).then((ok) => say(ok ? `Copied ${what}` : "Couldn't copy"));
-    if (target.type === "chunk") {
-      // A click on a ⋯ button opens the actions under it; a right-click opens them at the pointer.
-      const el = e.currentTarget as HTMLElement | null;
-      const r = e.type === "click" || (!e.clientX && !e.clientY) ? el?.getBoundingClientRect() : null;
-      setActions({ id: target.id, x: r ? r.right - 300 : e.clientX, y: r ? r.bottom + 6 : e.clientY, nonce: Date.now() });
-      return;
-    } else {
-      const t = target.tag;
-      const count = chunks.filter((c) => c.tags.includes(t)).length;
-      items.push(
-        { heading: `#${t}` },
-        tag === t
-          ? { label: "Show all tags", icon: FilterX, onSelect: () => setTag(null) }
-          : { label: "Show only this tag", icon: Filter, onSelect: () => setTag(t) },
-        { label: "Copy tag", icon: Hash, onSelect: () => copy(`#${t}`, "tag") },
-      );
-      if (count)
-        items.push(
-          { separator: true },
-          {
-            label: `Remove from ${count} bubble${count === 1 ? "" : "s"}`,
-            icon: Trash2,
-            danger: true,
-            onSelect: () => {
-              if (tag === t) setTag(null);
-              removeTag(t)
-                .then((n) => say(`Removed #${t} from ${n} bubble${n === 1 ? "" : "s"}`))
-                .catch(() => say("Couldn't remove the tag"));
-            },
-          },
-        );
-    }
-    setMenu({ id: Date.now(), x: e.clientX, y: e.clientY, items });
+    if (target.type !== "chunk") return;
+    const el = e.currentTarget as HTMLElement | null;
+    const small = e.type === "click" && !!el && el.offsetWidth < 80;
+    const r = small || (!e.clientX && !e.clientY) ? el?.getBoundingClientRect() : null;
+    setActions({ id: target.id, x: r ? r.right - 300 : e.clientX, y: r ? r.bottom + 6 : e.clientY, nonce: Date.now() });
   };
+
+  const openCard = (id: string, e: React.MouseEvent) => openMenu(e, { type: "chunk", id });
 
   const name = user.name ?? user.email.split("@")[0];
 
@@ -174,12 +140,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
               selectedId={selectedId}
               freshIds={freshIds}
               focus={focus}
-              onSelect={(id, f) => {
-                if (id && f) focusOn(id);
-                else setSelectedId(id);
-                // After focusOn, which closes any preview: phones preview a tapped bubble first.
-                setPeek(phone && !!id);
-              }}
+              onSelect={(id, f) => (id && f ? focusOn(id) : setSelectedId(id))}
               onMoveChunk={(id, pos) => update(id, { pos_x: pos.x, pos_y: pos.y }).catch(() => {})}
               onMenu={openMenu}
             />
@@ -187,16 +148,15 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         ) : view === "calendar" ? (
           <motion.div key="calendar" className="absolute inset-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.3 }}>
             {phone ? (
-              <PlanAgenda chunks={feedChunks} selectedId={selectedId} onSelect={setSelectedId} onMenu={openMenu} />
+              <PlanAgenda chunks={feedChunks} selectedId={selectedId} onSelect={openCard} onMenu={openMenu} />
             ) : (
               <CalendarView
                 chunks={feedChunks}
                 selectedId={selectedId}
-                onSelect={setSelectedId}
+                onSelect={openCard}
                 onSchedule={(id, patch) => update(id, patch).catch(() => {})}
                 onCreateAt={(text, schedule) => create(text, schedule)}
                 sidebarOpen={!collapsed}
-                onMenu={openMenu}
               />
             )}
           </motion.div>
@@ -205,7 +165,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
             <FeedView
               chunks={feedChunks}
               selectedId={selectedId}
-              onSelect={setSelectedId}
               sidebarOpen={!collapsed}
               onMenu={openMenu}
               onRetag={(id, tags) => update(id, { tags }).catch(() => say("Couldn't save that move"))}
@@ -226,7 +185,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         onKind={setKind}
         tag={tag}
         onTag={setTag}
-        onFocus={(id) => (view === "map" ? focusOn(id) : setSelectedId(id))}
+        onFocus={openCard}
         onSettings={() => setSettings(true)}
         searchRef={searchRef}
         collapsed={collapsed}
@@ -244,19 +203,12 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         onKind={setKind}
         tag={tag}
         onTag={setTag}
-        onFocus={(id) => (view === "map" ? focusOn(id) : setSelectedId(id))}
+        onFocus={openCard}
         onSettings={() => setSettings(true)}
       />
 
-      <MapPeek
-        chunk={phone && view === "map" && peek ? selected : null}
-        onOpen={() => setPeek(false)}
-        onClose={() => setSelectedId(null)}
-        onMenu={openMenu}
-      />
-
       <DetailPanel
-        chunk={phone && view === "map" && peek ? null : selected}
+        chunk={selected}
         chunks={chunks}
         links={links}
         onClose={() => setSelectedId(null)}
@@ -272,7 +224,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
       <CaptureBar onCapture={onCapture} inputRef={captureRef} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
 
-      <AnimatePresence>{menu && <ContextMenu key={menu.id} menu={menu} onClose={closeMenu} />}</AnimatePresence>
       <CardActions
         target={actions}
         chunks={chunks}

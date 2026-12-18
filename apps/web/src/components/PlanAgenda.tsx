@@ -12,7 +12,8 @@ import { addDays, dayKey, fmtMonth, fmtTime, sameDay, startOfDay, weekDays } fro
 type Props = {
   chunks: Chunk[];
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  /** Opens a capture's actions card. */
+  onSelect: (id: string, e: React.MouseEvent) => void;
   onMenu: OpenMenu;
 };
 
@@ -108,7 +109,7 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
                   className={`flex min-w-0 flex-1 items-start rounded-2xl border bg-ink-850 ${selectedId === c.id ? "border-white/30" : "border-ink-700"}`}
                   style={{ borderLeft: `3px solid ${meta.color}` }}
                 >
-                  <button onClick={() => onSelect(c.id)} className="min-w-0 flex-1 px-3 py-2.5 text-left">
+                  <button onClick={(e) => onSelect(c.id, e)} className="min-w-0 flex-1 px-3 py-2.5 text-left">
                     <div className={`truncate text-[15px] font-semibold ${c.done ? "line-through" : ""}`}>{c.title ?? c.raw}</div>
                     <div className="truncate text-xs text-ink-400">
                       <span style={{ color: meta.color }}>{meta.label}</span>
@@ -148,7 +149,7 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
                     const meta = kindMeta(c.kind);
                     return (
                       <li key={c.id} className="flex items-center">
-                        <button onClick={() => onSelect(c.id)} className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left">
+                        <button onClick={(e) => onSelect(c.id, e)} className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left">
                           <meta.icon className="size-4 shrink-0" style={{ color: meta.color }} />
                           <span className="truncate text-[15px]">{c.title ?? c.raw}</span>
                         </button>

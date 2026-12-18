@@ -19,7 +19,8 @@ type Props = {
   onKind: (k: string | null) => void;
   tag: string | null;
   onTag: (t: string | null) => void;
-  onFocus: (id: string) => void;
+  /** Opens a capture's actions card. */
+  onFocus: (id: string, e: React.MouseEvent) => void;
   onSettings: () => void;
 };
 
@@ -241,9 +242,9 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
                 return (
                   <button
                     key={c.id}
-                    onClick={() => {
+                    onClick={(e) => {
                       p.onDone();
-                      p.onFocus(c.id);
+                      p.onFocus(c.id, e);
                     }}
                     className="block w-full px-3.5 py-2.5 text-left"
                   >

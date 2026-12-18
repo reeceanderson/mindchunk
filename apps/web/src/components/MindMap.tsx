@@ -253,13 +253,8 @@ function MapInner(props: Props) {
       onNodeDragStart={onNodeDragStart}
       onNodeDrag={onNodeDrag}
       onNodeDragStop={onNodeDragStop}
-      onNodeClick={(_, n) => n.type === "chunk" && onSelect(n.id, true)}
-      onNodeContextMenu={(e, n) => {
-        if (n.type === "chunk") props.onMenu(e, { type: "chunk", id: n.id });
-        else if (n.type === "tag") props.onMenu(e, { type: "tag", tag: (n.data as { tag: string }).tag });
-        else e.preventDefault();
-      }}
-      onPaneContextMenu={(e) => e.preventDefault()}
+      // A click on a bubble opens its actions, the same card the feed shows.
+      onNodeClick={(e, n) => n.type === "chunk" && props.onMenu(e, { type: "chunk", id: n.id })}
       onPaneClick={() => onSelect(null)}
       nodesConnectable={false}
       minZoom={0.15}
