@@ -220,7 +220,15 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
           </motion.div>
         ) : (
           <motion.div key="feed" className="absolute inset-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.3 }}>
-            <FeedView chunks={feedChunks} selectedId={selectedId} onSelect={setSelectedId} sidebarOpen={!collapsed} onMenu={openMenu} />
+            <FeedView
+              chunks={feedChunks}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              sidebarOpen={!collapsed}
+              onMenu={openMenu}
+              onRetag={(id, tags) => update(id, { tags }).catch(() => say("Couldn't save that move"))}
+              onToast={say}
+            />
           </motion.div>
         )}
       </AnimatePresence>

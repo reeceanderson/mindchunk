@@ -82,10 +82,24 @@ export function parseWhen(text: string, timeZone: string, now = new Date()): Dat
   return parseWhenRange(text, timeZone, now)?.start ?? null;
 }
 
+/**
+ * Words chrono reads as times that, on their own, are almost always just words:
+ * "movie night", "evening walk", "sun cream", "a second brain", "right now".
+ * With more around them ("tonight", "this evening", "tomorrow morning", "sunday",
+ * "in a second") the match is longer, so it is kept.
+ */
+const WEAK_TIME_WORDS = new Set([
+  "morning", "afternoon", "evening", "night", "noon", "midnight",
+  "now", "second", "a second", "minute", "a minute", "today",
+  "sun", "mon", "tue", "wed", "thu", "fri", "sat",
+]);
+
 /** Finds the time phrase inside free text, if any. */
 export function findWhen(text: string, timeZone: string, now = new Date()) {
   const ref = { instant: now, timezone: zoneOffsetMinutes(timeZone, now) };
-  const first = chrono.parse(text, ref, { forwardDate: true })[0];
+  const first = chrono
+    .parse(text, ref, { forwardDate: true })
+    .find((r) => !WEAK_TIME_WORDS.has(r.text.toLowerCase().trim()));
   if (!first) return null;
   const w = toWhen(first, timeZone);
   return { phrase: first.text, date: w.start, end: w.end, allDay: w.allDay };
