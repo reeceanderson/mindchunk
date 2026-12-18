@@ -26,6 +26,8 @@ type Props = {
   /** Show another capture in this same card (a connected one). */
   onShow: (id: string) => void;
   onToast: (text: string) => void;
+  /** Days a done capture waits in the archive. */
+  archiveDays: number;
 };
 
 /**
@@ -127,7 +129,7 @@ function Description({ chunk, onDescribe, phone }: { chunk: Chunk; onDescribe: (
   return null;
 }
 
-function Body({ chunk, chunks, links, onClose, onUpdate, onDescribe, onDelete, onOpen, onShow, onToast, phone }: Props & { chunk: Chunk; phone: boolean }) {
+function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe, onDelete, onOpen, onShow, onToast, phone }: Props & { chunk: Chunk; phone: boolean }) {
   const meta = kindMeta(chunk.kind);
   const now = useNow();
   const groups = useMemo(() => groupTagsOf(chunks), [chunks]);
@@ -249,7 +251,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDescribe, onDelete, o
                 ? onUpdate(chunk.id, { done: true })
                     .then((c) => (c as Chunk).due_at && onToast(`Done · next ${formatWhen((c as Chunk).due_at!)}`))
                     .catch(() => onToast("Couldn't save that"))
-                : save({ done: !chunk.done }),
+                : (save({ done: !chunk.done }), onToast(chunk.done ? "Restored" : `Done · in the archive for ${archiveDays} days`)),
             )} className={tool} style={chunk.done ? undefined : { color: "#34d399" }}>
             {chunk.done ? <Undo2 className="size-[18px]" /> : <Check className="size-[18px]" />}
             {chunk.done ? "Undo" : "Done"}

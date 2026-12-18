@@ -2,7 +2,7 @@ import "server-only";
 import { query } from "./db";
 import { sendPush } from "./push";
 import { pollTelegramForever, sendTelegram, telegramEnabled } from "./telegram";
-import { processChunk, retagWithAi, rollRepeats } from "./chunks";
+import { processChunk, purgeArchive, retagWithAi, rollRepeats } from "./chunks";
 import { llmConfigured } from "./ai";
 
 /**
@@ -65,6 +65,7 @@ export function startWorker() {
     try {
       await fireDueReminders();
       await rollRepeats();
+      await purgeArchive();
       await retryStuck();
       if (llmConfigured()) await retagWithAi();
     } catch (err) {

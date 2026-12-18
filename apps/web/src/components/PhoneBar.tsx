@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Search, Settings, SlidersHorizontal, X } from "lucide-react";
+import { Archive, Search, Settings, SlidersHorizontal, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import { KIND_META, KIND_ORDER, formatWhen, relativeTime, tagColor } from "./kinds";
 import { useNow } from "./useNow";
@@ -22,6 +22,8 @@ type Props = {
   /** Opens a capture's actions card. */
   onFocus: (id: string, e: React.MouseEvent) => void;
   onSettings: () => void;
+  archived: number;
+  onArchive: () => void;
 };
 
 const TITLES: Record<View, string> = { map: "Map", feed: "Feed", calendar: "Plan" };
@@ -260,6 +262,16 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
           )}
         </section>
 
+        <button
+          onClick={() => {
+            p.onDone();
+            p.onArchive();
+          }}
+          className="mb-2 flex h-12 w-full items-center gap-3 rounded-2xl bg-ink-800 px-3.5 text-[15px] text-ink-200"
+        >
+          <Archive className="size-4" /> Archive
+          <span className="ml-auto text-sm text-ink-400">{p.archived}</span>
+        </button>
         <button
           onClick={() => {
             p.onDone();

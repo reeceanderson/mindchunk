@@ -17,6 +17,7 @@ import { useIsPhone } from "./useIsPhone";
 import SettingsDialog from "./SettingsDialog";
 import type { OpenMenu } from "./ContextMenu";
 import CardActions, { type ActionsTarget } from "./CardActions";
+import ArchivePanel, { ARCHIVE_DAYS } from "./ArchivePanel";
 
 export default function Workspace({ user, initialView = "map" }: { user: User; initialView?: View }) {
   const { chunks, links, create, update, describe, remove, connect } = useChunks();
@@ -34,6 +35,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
   const [settings, setSettings] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [actions, setActions] = useState<ActionsTarget | null>(null);
+  const [archive, setArchive] = useState(false);
   const phone = useIsPhone();
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const captureRef = useRef<HTMLTextAreaElement>(null);
@@ -84,7 +86,10 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
   );
 
   const selected = useMemo(() => chunks.find((c) => c.id === selectedId) ?? null, [chunks, selectedId]);
-  const feedChunks = useMemo(() => chunks.filter(matches), [chunks, matches]);
+  // Done captures live in the archive, out of every view, until they're deleted.
+  const live = useMemo(() => chunks.filter((c) => !c.done), [chunks]);
+  const archived = chunks.length - live.length;
+  const feedChunks = useMemo(() => live.filter(matches), [live, matches]);
 
   const focusOn = useCallback((id: string) => {
     setSelectedId(id);
@@ -132,7 +137,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         {view === "map" ? (
           <motion.div key="map" className="absolute inset-0" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>
             <MindMap
-              chunks={chunks}
+              chunks={live}
               links={links}
               hubLabel={name}
               matches={matches}
@@ -176,7 +181,9 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
       </AnimatePresence>
 
       <Sidebar
-        chunks={chunks}
+        chunks={live}
+        archived={archived}
+        onArchive={() => setArchive(true)}
         view={view}
         onView={setView}
         search={search}
@@ -194,7 +201,9 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
       />
 
       <PhoneBar
-        chunks={chunks}
+        chunks={live}
+        archived={archived}
+        onArchive={() => setArchive(true)}
         view={view}
         onView={setView}
         search={search}
@@ -223,6 +232,17 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
 
       <CaptureBar onCapture={onCapture} inputRef={captureRef} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
+      <ArchivePanel
+        open={archive}
+        chunks={chunks}
+        onClose={() => setArchive(false)}
+        onRestore={(id) => {
+          update(id, { done: false }).catch(() => say("Couldn't restore it"));
+          say("Restored");
+        }}
+        onDelete={(id) => remove(id).catch(() => say("Couldn't delete it"))}
+        onOpen={openCard}
+      />
 
       <CardActions
         target={actions}
@@ -238,6 +258,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         onOpen={(id) => (view === "map" ? focusOn(id) : setSelectedId(id))}
         onShow={(id) => setActions((a) => a && { ...a, id })}
         onToast={say}
+        archiveDays={ARCHIVE_DAYS}
       />
       <AnimatePresence>
         {toast && (

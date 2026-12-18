@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDays, ChevronDown, LayoutGrid, Network, Search, Settings, X } from "lucide-react";
+import { Archive, CalendarDays, ChevronDown, LayoutGrid, Network, Search, Settings, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import { KIND_META, KIND_ORDER, formatWhen, relativeTime, tagColor } from "./kinds";
 import { useNow } from "./useNow";
@@ -24,6 +24,9 @@ type Props = {
   /** Opens a capture's actions card. */
   onFocus: (id: string, e: React.MouseEvent) => void;
   onSettings: () => void;
+  /** How many done captures are in the archive. */
+  archived: number;
+  onArchive: () => void;
   searchRef: React.RefObject<HTMLInputElement | null>;
   collapsed: boolean;
   onCollapsed: (c: boolean) => void;
@@ -67,8 +70,21 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
         </div>
         <span className="font-semibold tracking-tight">Mindchunk</span>
         <button
+          onClick={p.onArchive}
+          className="relative ml-auto rounded-lg p-1.5 text-ink-400 transition hover:bg-white/5 hover:text-ink-100"
+          aria-label={`Archive (${p.archived})`}
+          title="Archive"
+        >
+          <Archive className="size-4" />
+          {p.archived > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-ink-600 px-0.5 text-[9px] font-medium text-ink-100">
+              {p.archived > 99 ? "99+" : p.archived}
+            </span>
+          )}
+        </button>
+        <button
           onClick={p.onSettings}
-          className="ml-auto rounded-lg p-1.5 text-ink-400 transition hover:bg-white/5 hover:text-ink-100"
+          className="rounded-lg p-1.5 text-ink-400 transition hover:bg-white/5 hover:text-ink-100"
           aria-label="Settings"
         >
           <Settings className="size-4" />

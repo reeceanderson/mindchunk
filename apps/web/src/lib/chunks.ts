@@ -31,12 +31,14 @@ export type Chunk = {
   pos_y: number | null;
   created_at: string;
   updated_at: string;
+  /** When it was marked done; it is deleted 7 days later. */
+  done_at: string | null;
 };
 
 export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
 
 const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, repeat, repeat_from, remind_status, sorted_by, url, link_title, link_image,
-  source, status, done, pos_x, pos_y, created_at, updated_at`;
+  source, status, done, done_at, pos_x, pos_y, created_at, updated_at`;
 
 function normalize(row: Record<string, unknown>): Chunk {
   const r = row as Chunk & { items: unknown; due_at: unknown; created_at: unknown; updated_at: unknown };
@@ -48,6 +50,7 @@ function normalize(row: Record<string, unknown>): Chunk {
     due_at: iso(r.due_at),
     ends_at: iso(r.ends_at),
     repeat_from: iso(r.repeat_from),
+    done_at: iso(r.done_at),
     created_at: iso(r.created_at)!,
     updated_at: iso(r.updated_at)!,
   };
@@ -237,7 +240,10 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
       delete patch.done;
     }
   }
-  if (patch.done !== undefined) add("done = ?", patch.done);
+  if (patch.done !== undefined) {
+    add("done = ?", patch.done);
+    sets.push(`done_at = case when $${params.length} then coalesce(done_at, now()) else null end`);
+  }
   if (patch.pos_x !== undefined) add("pos_x = ?", patch.pos_x);
   if (patch.pos_y !== undefined) add("pos_y = ?", patch.pos_y);
   if (patch.ends_at !== undefined) add("ends_at = ?", patch.ends_at);
@@ -272,10 +278,16 @@ async function advance(c: Pick<Chunk, "id" | "repeat" | "repeat_from" | "due_at"
   if (!c.repeat || !c.due_at) return;
   const next = nextOccurrence(new Date(c.repeat_from ?? c.due_at), c.repeat, after, timeZone);
   await query(
-    `update chunks set due_at = $2, ends_at = ends_at + ($2::timestamptz - due_at), remind_status = 'pending', done = false, updated_at = now()
+    `update chunks set due_at = $2, ends_at = ends_at + ($2::timestamptz - due_at), remind_status = 'pending', done = false, done_at = null, updated_at = now()
       where id = $1`,
     [c.id, next.toISOString()],
   );
+}
+
+/** Removes captures that have been done (in the archive) for more than 7 days. */
+export async function purgeArchive(): Promise<number> {
+  const rows = await query<{ id: string }>(`DELETE FROM chunks WHERE done AND done_at < now() - interval '7 days' RETURNING id`);
+  return rows.length;
 }
 
 /**
