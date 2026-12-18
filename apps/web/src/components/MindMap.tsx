@@ -7,6 +7,7 @@ import {
   Controls,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useNodesState,
   useReactFlow,
   type Edge,
@@ -140,14 +141,19 @@ function MapInner(props: Props) {
     if (!dragging.current) setNodes(computedNodes);
   }, [computedNodes, setNodes]);
 
-  // Fit everything in view once the first data arrives.
+  // Fit everything in view once the first data has been laid out and measured.
+  // Until then (and on an empty map) the hub sits in the middle of the page.
   const fitted = useRef(false);
+  const measured = useNodesInitialized();
   useEffect(() => {
-    if (!fitted.current && chunks.length) {
+    if (!fitted.current && chunks.length && measured) {
       fitted.current = true;
       requestAnimationFrame(() => flow.fitView(fitOptions()));
     }
-  }, [chunks.length, flow]);
+  }, [chunks.length, measured, flow]);
+  const centreHub = useCallback(() => {
+    if (!fitted.current) flow.setViewport({ x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 });
+  }, [flow]);
 
   useEffect(() => {
     if (!focus) return;
@@ -225,6 +231,7 @@ function MapInner(props: Props) {
       maxZoom={2}
       proOptions={{ hideAttribution: true }}
       fitView={false}
+      onInit={centreHub}
       fitViewOptions={fitOptions()}
       className="!bg-transparent"
     >

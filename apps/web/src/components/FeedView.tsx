@@ -14,19 +14,23 @@ type Props = {
 
 /** Everything as cards, newest first, in a masonry layout that reflows smoothly. */
 export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen }: Props) {
+  // The sidebar floats over the page, so the empty message is centred on the whole page.
+  if (chunks.length === 0) {
+    return (
+      <div className="pointer-events-none absolute inset-0 grid place-items-center">
+        <p className="text-sm text-ink-400">Nothing matches.</p>
+      </div>
+    );
+  }
   return (
     <div className={`scroll-thin absolute inset-0 overflow-y-auto pb-40 pr-6 pt-6 transition-[padding] duration-300 ${sidebarOpen ? "pl-[300px] max-lg:pl-6 max-lg:pt-[480px]" : "pl-6 pt-24"}`}>
-      {chunks.length === 0 ? (
-        <p className="mt-32 text-center text-sm text-ink-400">Nothing matches.</p>
-      ) : (
-        <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4">
-          <AnimatePresence initial={false}>
-            {chunks.map((c, i) => (
-              <Card key={c.id} chunk={c} index={i} selected={c.id === selectedId} onClick={() => onSelect(c.id)} />
-            ))}
-          </AnimatePresence>
-        </div>
-      )}
+      <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4">
+        <AnimatePresence initial={false}>
+          {chunks.map((c, i) => (
+            <Card key={c.id} chunk={c} index={i} selected={c.id === selectedId} onClick={() => onSelect(c.id)} />
+          ))}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
