@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Copy, CornerUpLeft, Pencil, Plus, RefreshCw, Trash2, Undo2, X } from "lucide-react";
+import { Check, Copy, CornerUpLeft, Pencil, Plus, RefreshCw, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import { copyText } from "./ContextMenu";
 import { kindMeta, tagColor } from "./kinds";
@@ -17,6 +17,7 @@ type Props = {
   chunks: Chunk[];
   onClose: () => void;
   onUpdate: (id: string, patch: Partial<Chunk> & { resort?: boolean }) => Promise<unknown>;
+  onDescribe: (id: string) => Promise<unknown>;
   onDelete: (id: string) => void;
   onOpen: (id: string) => void;
   onToast: (text: string) => void;
@@ -87,7 +88,40 @@ function Popover({ x, y, onClose, label, children }: { x: number; y: number; onC
   );
 }
 
-function Body({ chunk, chunks, onClose, onUpdate, onDelete, onOpen, onToast, phone }: Props & { chunk: Chunk; phone: boolean }) {
+// Captures the AI couldn't describe this session, so the card doesn't keep asking.
+const undescribable = new Set<string>();
+
+/** The AI's description of the idea behind a capture, written on first open if it has none. */
+function Description({ chunk, onDescribe, phone }: { chunk: Chunk; onDescribe: (id: string) => Promise<unknown>; phone: boolean }) {
+  const [failed, setFailed] = useState(() => undescribable.has(`${chunk.id}:${chunk.raw}`));
+  const needed = !chunk.description && chunk.status === "ready" && !failed;
+  useEffect(() => {
+    if (!needed) return;
+    const key = `${chunk.id}:${chunk.raw}`;
+    onDescribe(chunk.id).catch(() => {
+      undescribable.add(key);
+      setFailed(true);
+    });
+  }, [needed, chunk.id, chunk.raw, onDescribe]);
+
+  const size = phone ? "text-[15px]" : "text-[13px]";
+  if (chunk.description)
+    return (
+      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`mt-1.5 leading-snug text-ink-300 ${size}`}>
+        {chunk.description}
+      </motion.p>
+    );
+  if (chunk.status === "processing" || needed)
+    return (
+      <p className={`mt-1.5 flex items-center gap-1.5 text-ink-400 ${size}`}>
+        <Sparkles className="size-3.5 animate-pulse text-accent" />
+        <span className="shimmer-text">Writing a description…</span>
+      </p>
+    );
+  return null;
+}
+
+function Body({ chunk, chunks, onClose, onUpdate, onDescribe, onDelete, onOpen, onToast, phone }: Props & { chunk: Chunk; phone: boolean }) {
   const meta = kindMeta(chunk.kind);
   const groups = useMemo(() => groupTagsOf(chunks), [chunks]);
   const current = chunk.tags[0] && groups.has(chunk.tags[0]) ? chunk.tags[0] : null;
@@ -120,6 +154,7 @@ function Body({ chunk, chunks, onClose, onUpdate, onDelete, onOpen, onToast, pho
           {meta.label}
         </div>
         <div className={`line-clamp-2 font-semibold leading-snug ${phone ? "text-lg" : "text-[15px]"}`}>{chunk.title ?? chunk.raw}</div>
+        <Description chunk={chunk} onDescribe={onDescribe} phone={phone} />
       </div>
 
       <div className="grid grid-cols-4 gap-2">

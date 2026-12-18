@@ -19,7 +19,7 @@ import type { OpenMenu } from "./ContextMenu";
 import CardActions, { type ActionsTarget } from "./CardActions";
 
 export default function Workspace({ user, initialView = "map" }: { user: User; initialView?: View }) {
-  const { chunks, links, create, update, remove, connect } = useChunks();
+  const { chunks, links, create, update, describe, remove, connect } = useChunks();
   const [view, setViewState] = useState<View>(initialView);
   const setView = useCallback((v: View) => {
     setViewState(v);
@@ -229,6 +229,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         chunks={chunks}
         onClose={closeActions}
         onUpdate={update}
+        onDescribe={describe}
         onDelete={(id) => {
           if (selectedId === id) setSelectedId(null);
           remove(id).catch(() => say("Couldn't delete it"));

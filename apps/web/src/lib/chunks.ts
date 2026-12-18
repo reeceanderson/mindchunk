@@ -1,6 +1,6 @@
 import "server-only";
 import { query, queryOne } from "./db";
-import { sortCapture } from "./ai";
+import { describeCapture, sortCapture } from "./ai";
 import { firstUrl, unfurl } from "./unfurl";
 
 export type Chunk = {
@@ -8,6 +8,7 @@ export type Chunk = {
   raw: string;
   title: string | null;
   summary: string | null;
+  description: string | null;
   kind: string;
   tags: string[];
   items: { text: string; done: boolean }[];
@@ -30,7 +31,7 @@ export type Chunk = {
 
 export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
 
-const COLS = `id, raw, title, summary, kind, tags, items, due_at, ends_at, all_day, remind_status, sorted_by, url, link_title, link_image,
+const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, remind_status, sorted_by, url, link_title, link_image,
   source, status, done, pos_x, pos_y, created_at, updated_at`;
 
 function normalize(row: Record<string, unknown>): Chunk {
@@ -141,7 +142,8 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
            else coalesce(remind_status, 'sent') end,
          link_title = $11, link_image = $12, status = 'ready', updated_at = now(),
          sorted_by = $14, sorted_at = now(),
-         sort_attempts = case when $14 = 'llm' then 0 else sort_attempts + 1 end
+         sort_attempts = case when $14 = 'llm' then 0 else sort_attempts + 1 end,
+         description = coalesce($15, description)
        where user_id = $1 and id = $2`,
       [
         userId,
@@ -158,6 +160,7 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
         link.image,
         found,
         sorted.by,
+        sorted.description,
       ],
     );
     if (sorted.by === "llm") {
@@ -206,7 +209,13 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
   // A hand edit to what sorting decides means it's settled: don't re-sort it automatically.
   if ([patch.title, patch.kind, patch.tags, patch.items].some((v) => v !== undefined)) sets.push("sorted_by = 'user'");
   if (patch.title !== undefined) add("title = ?", patch.title.slice(0, 120));
-  if (patch.raw !== undefined) add("raw = ?", patch.raw.slice(0, 10_000));
+  if (patch.raw !== undefined) {
+    const raw = patch.raw.slice(0, 10_000);
+    // The description explains what was sent: new text needs a new one, written when next opened.
+    params.push(raw);
+    sets.push(`description = case when raw = $${params.length} then description else null end`);
+    add("raw = ?", raw);
+  }
   if (patch.kind !== undefined) add("kind = ?", patch.kind);
   if (patch.tags !== undefined) add("tags = ?", patch.tags.slice(0, 8));
   if (patch.items !== undefined) add("items = ?::jsonb", JSON.stringify(patch.items.slice(0, 100)));
@@ -279,4 +288,13 @@ export async function removeTag(userId: string, tag: string): Promise<number> {
     [userId, tag, FILLER_TAGS.includes(tag)],
   );
   return rows.length;
+}
+
+/** Asks the AI for the description of a capture and stores it. */
+export async function describeChunk(userId: string, id: string): Promise<Chunk | null> {
+  const c = await getChunk(userId, id);
+  if (!c) return null;
+  const description = await describeCapture({ text: c.raw, title: c.title, kind: c.kind });
+  await query(`update chunks set description = $3 where user_id = $1 and id = $2`, [userId, id, description]);
+  return { ...c, description };
 }

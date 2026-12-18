@@ -97,6 +97,13 @@ export function useChunks() {
     return chunk;
   }, [refresh]);
 
+  /** Has the AI write a capture's description (for ones saved before descriptions existed). */
+  const describe = useCallback(async (id: string) => {
+    const { chunk } = await api<{ chunk: Chunk }>(`/api/chunks/${id}/describe`, { method: "POST" });
+    setChunks((cs) => cs.map((c) => (c.id === id ? { ...c, description: chunk.description } : c)));
+    return chunk;
+  }, []);
+
   const remove = useCallback(async (id: string) => {
     setChunks((cs) => cs.filter((c) => c.id !== id));
     setLinks((ls) => ls.filter((l) => l.a !== id && l.b !== id));
@@ -119,7 +126,7 @@ export function useChunks() {
     return removed;
   }, []);
 
-  return { chunks, links, loaded, error, refresh, create, update, remove, connect, removeTag };
+  return { chunks, links, loaded, error, refresh, create, update, describe, remove, connect, removeTag };
 }
 
 export { api };

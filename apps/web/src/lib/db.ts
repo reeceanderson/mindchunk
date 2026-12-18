@@ -65,6 +65,7 @@ alter table chunks add column if not exists all_day boolean not null default fal
 alter table chunks add column if not exists sorted_by text;
 alter table chunks add column if not exists sorted_at timestamptz;
 alter table chunks add column if not exists sort_attempts int not null default 0;
+alter table chunks add column if not exists description text;
 -- Captures from before sorted_by existed whose only tags are the rules' filler tags were rule-sorted.
 update chunks set sorted_by = 'rules' where sorted_by is null and status = 'ready'
   and tags <@ array['inbox','notes','reminders','events','tasks','lists','links','ideas']::text[];

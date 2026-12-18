@@ -35,6 +35,8 @@ export type SortResult = {
   kind: Kind;
   title: string;
   summary: string | null;
+  /** The idea behind the capture, in a sentence or two, written by the AI. */
+  description: string | null;
   tags: string[];
   dueAt: Date | null;
   endsAt: Date | null;
@@ -50,6 +52,7 @@ const LlmReply = z.object({
   kind: z.preprocess((v) => String(v ?? "note").toLowerCase().trim(), z.string()),
   title: LooseString,
   summary: z.preprocess((v) => (v == null || v === "" ? null : String(v)), z.string().nullable()).optional(),
+  description: z.preprocess((v) => (v == null || v === "" ? null : String(v)), z.string().nullable()).optional(),
   tags: z.preprocess((v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []), z.array(LooseString)),
   when: z.preprocess((v) => (v == null || v === "" ? null : String(v)), z.string().nullable()).optional(),
   items: z.preprocess((v) => (Array.isArray(v) ? v : []), z.array(LooseString)).optional(),
@@ -65,6 +68,8 @@ export function llmConfigured() {
   return Boolean(process.env.LLM_BASE_URL);
 }
 
+const DESCRIPTION_RULE = `1-2 sentences (at most 40 words) on the idea behind the capture: what it is about and why the person most likely saved it, addressed to them ("You want to…", "A reminder to…"). Add context they would find useful; never just repeat the title or the text.`;
+
 function systemPrompt() {
   return `You file short personal captures (things a person texts to themselves) into a second brain.
 Reply with ONE JSON object and nothing else. No markdown, no code fences, no commentary.
@@ -73,6 +78,7 @@ Fields:
 - "kind": one of "note" (a fact or thought to remember), "reminder" (a nudge to do something at a specific time), "event" (something that happens at a time or over a span: a meeting, appointment, dinner, flight, class, party), "task" (a to-do, with or without a deadline), "list" (several items, e.g. groceries), "link" (mainly a URL to read/watch later), "idea" (a creative or business idea).
 - "title": 2-7 words, plain, no trailing period.
 - "summary": one short sentence, or null if the capture is already short.
+- "description": ${DESCRIPTION_RULE}
 - "tags": 1-3 lowercase single-word or hyphenated topics saying what the capture is ABOUT (its subject, e.g. "garden", "design", "family", "health", "finance"). Never use generic labels such as "inbox", "note", "misc", "general", "other", "stuff", or the kind itself ("task", "reminder", "idea"...). If the capture is vague, infer the most likely subject from its words and context. Reuse one of the user's existing tags when it genuinely fits, so related things cluster together.
 - "when": for reminders, events, and tasks with a deadline, the time phrase copied EXACTLY from the capture, including any end time (e.g. "tomorrow at 3pm", "friday 2-4pm", "in 20 minutes", "next friday"). null otherwise.
 - "items": for lists, each item as a short string. [] otherwise.
@@ -117,18 +123,17 @@ export function extractJson(text: string): unknown {
   throw new Error("unterminated JSON object in reply");
 }
 
-async function callLlm(input: SortInput): Promise<string> {
+type Message = { role: "system" | "user"; content: string };
+
+async function callLlm(messages: Message[], { json = true, maxTokens = 600 } = {}): Promise<string> {
   const base = process.env.LLM_BASE_URL!.replace(/\/+$/, "");
   const body: Record<string, unknown> = {
     model: process.env.LLM_MODEL || "auto",
     temperature: 0.2,
-    max_tokens: 600,
-    messages: [
-      { role: "system", content: systemPrompt() },
-      { role: "user", content: userPrompt(input) },
-    ],
+    max_tokens: maxTokens,
+    messages,
   };
-  if (process.env.LLM_JSON_MODE === "true") body.response_format = { type: "json_object" };
+  if (json && process.env.LLM_JSON_MODE === "true") body.response_format = { type: "json_object" };
 
   const url = `${base}/chat/completions`;
   const res = await fetch(url, {
@@ -285,6 +290,7 @@ export function sortWithRules(input: SortInput): SortResult {
           ? `${items.slice(0, 2).map((i) => i.text).join(", ")}${items.length > 2 ? "…" : ""}`
           : titleFrom(text, kind === "reminder" || kind === "event" ? when?.phrase : undefined),
     summary: null,
+    description: null,
     // Your own hashtags first, then matching existing tags, then a guessed subject;
     // "inbox" only when there is nothing at all to go on.
     tags: (() => {
@@ -306,7 +312,11 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
   if (!llmConfigured()) return fallback;
 
   try {
-    const parsed = LlmReply.parse(extractJson(await callLlm(input)));
+    const reply = await callLlm([
+      { role: "system", content: systemPrompt() },
+      { role: "user", content: userPrompt(input) },
+    ]);
+    const parsed = LlmReply.parse(extractJson(reply));
     const kind = (KINDS as readonly string[]).includes(parsed.kind) ? (parsed.kind as Kind) : fallback.kind;
     const recentIds = new Set(input.recent.map((r) => r.id));
 
@@ -330,6 +340,7 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
       kind: (kind === "reminder" || kind === "event") && !dueAt ? "task" : kind,
       title: (parsed.title.trim() || fallback.title).replace(/[.]+$/, "").slice(0, 80),
       summary: parsed.summary?.trim().slice(0, 240) || null,
+      description: parsed.description?.trim().slice(0, 320) || null,
       // A model that only manages generic labels ("misc", "notes") gets the rules' subject guess instead.
       tags: subjectTags(cleanTags(parsed.tags)).length ? subjectTags(cleanTags(parsed.tags)) : fallback.tags,
       dueAt,
@@ -346,4 +357,30 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
     console.warn("[mindchunk] LLM sort failed, using rules:", (err as Error).message);
     return fallback;
   }
+}
+
+/**
+ * Writes just the description for a capture that doesn't have one yet (older captures,
+ * or ones whose text changed). Plain text back, no JSON.
+ */
+export async function describeCapture(c: { text: string; title: string | null; kind: string }): Promise<string> {
+  if (!llmConfigured()) throw new Error("No AI endpoint is set up (LLM_BASE_URL).");
+  const reply = await callLlm(
+    [
+      {
+        role: "system",
+        content: `You describe short personal captures (things a person texts to themselves) in their second brain. Reply with the description only: plain text, no quotes, no labels, no markdown. ${DESCRIPTION_RULE}`,
+      },
+      { role: "user", content: `Kind: ${c.kind}\nTitle: ${c.title ?? "(none)"}\nWhat they sent:\n"""\n${c.text}\n"""` },
+    ],
+    { json: false, maxTokens: 200 },
+  );
+  const text = reply
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/^\s*(description|summary)\s*:\s*/i, "")
+    .trim()
+    .replace(/^["'“]+|["'”]+$/g, "")
+    .trim();
+  if (!text) throw new Error("The AI sent back an empty description");
+  return text.slice(0, 320);
 }
