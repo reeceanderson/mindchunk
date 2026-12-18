@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, CalendarDays, Check, ChevronRight, Copy, CornerUpLeft, ExternalLink, Link2, Pencil, Plus, RefreshCw, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { Bell, CalendarDays, Check, ChevronRight, Copy, CornerUpLeft, ExternalLink, Link2, Pencil, Plus, RefreshCw, Repeat as RepeatIcon, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import type { Chunk, ChunkLink } from "./useChunks";
 import { copyText } from "./ContextMenu";
 import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
@@ -10,6 +10,7 @@ import { useNow } from "./useNow";
 import { cleanTag, groupTagsOf, leaveGroupTags, withFront } from "./groups";
 import { useIsPhone } from "./useIsPhone";
 import Sheet from "./Sheet";
+import RepeatPicker, { repeatPatch } from "./RepeatPicker";
 
 export type ActionsTarget = { id: string; x: number; y: number; nonce: number };
 
@@ -161,6 +162,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDescribe, onDelete, o
   list.sort((a, b) => (a.t === current ? -1 : b.t === current ? 1 : 0));
 
   const due = chunk.due_at ? new Date(chunk.due_at) : null;
+  const canRepeat = Boolean(due) || ["reminder", "task", "event"].includes(chunk.kind);
   const overdue = due && !chunk.done && due.getTime() < now;
   const shown = chunk.items.slice(0, 8);
   const ticked = chunk.items.filter((i) => i.done).length;
@@ -201,7 +203,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDescribe, onDelete, o
 
       <div className={`flex flex-col gap-4 px-3 ${phone ? "pb-2" : "pb-3"}`}>
         {/* At a glance: only the facts this capture has. */}
-        {(due || chunk.url) && (
+        {(due || chunk.url || canRepeat) && (
           <div className="overflow-hidden rounded-2xl bg-ink-800/80 [&>*+*]:border-t [&>*+*]:border-ink-700/70">
             {due && (
               <button onClick={done(() => onOpen(chunk.id))} className={row} title="Change the time">
@@ -210,10 +212,23 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDescribe, onDelete, o
                   {chunk.all_day ? `${due.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · all day` : formatWhen(chunk.due_at!)}
                   {chunk.ends_at && !chunk.all_day && ` – ${new Date(chunk.ends_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}
                 </span>
+                {chunk.repeat && <RepeatIcon className="size-3.5 shrink-0 text-accent" aria-label={`Repeats ${chunk.repeat}`} />}
                 <span className={`shrink-0 text-xs ${overdue ? "text-rose-300" : "text-ink-400"}`}>
                   {chunk.done ? "done" : overdue ? "overdue" : relativeTime(chunk.due_at!, now)}
                 </span>
               </button>
+            )}
+            {canRepeat && (
+              <div className="px-2 py-1.5">
+                <RepeatPicker
+                  value={chunk.repeat}
+                  phone={phone}
+                  onChange={(r) => {
+                    save(repeatPatch(chunk, r));
+                    onToast(r ? (chunk.due_at ? `Repeats ${r}` : `Repeats ${r}, starting at 9:00`) : "Doesn't repeat any more");
+                  }}
+                />
+              </div>
             )}
             {chunk.url && (
               <a href={chunk.url} target="_blank" rel="noreferrer" className={row}>
@@ -227,7 +242,15 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDescribe, onDelete, o
 
         {/* Actions */}
         <div className="flex gap-1 rounded-2xl bg-ink-800/80 p-1">
-          <button ref={firstRef} onClick={done(() => save({ done: !chunk.done }))} className={tool} style={chunk.done ? undefined : { color: "#34d399" }}>
+          <button
+            ref={firstRef}
+            onClick={done(() =>
+              chunk.repeat && !chunk.done
+                ? onUpdate(chunk.id, { done: true })
+                    .then((c) => (c as Chunk).due_at && onToast(`Done · next ${formatWhen((c as Chunk).due_at!)}`))
+                    .catch(() => onToast("Couldn't save that"))
+                : save({ done: !chunk.done }),
+            )} className={tool} style={chunk.done ? undefined : { color: "#34d399" }}>
             {chunk.done ? <Undo2 className="size-[18px]" /> : <Check className="size-[18px]" />}
             {chunk.done ? "Undo" : "Done"}
           </button>

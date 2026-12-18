@@ -1,4 +1,5 @@
 /** Calendar date maths, all in the browser's local time. Weeks start on Monday. */
+import { nextOccurrence, type Repeat } from "@/lib/repeat";
 
 export const DAY_MS = 86_400_000;
 
@@ -36,4 +37,28 @@ export function fmtRange(days: Date[]) {
   const left = a.toLocaleDateString(undefined, { day: "numeric", month: sameMonth ? undefined : "short" });
   const right = b.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   return `${left} – ${right}`;
+}
+
+/**
+ * Adds the later times of repeating captures that fall between `from` and `to`,
+ * as copies of the capture with their own start (and end). The series itself
+ * starts at the capture's due time; the copies keep its id.
+ */
+export function withRepeats<C extends { due_at: string | null; ends_at: string | null; repeat: Repeat | null; repeat_from: string | null; done: boolean }>(
+  chunks: C[],
+  from: Date,
+  to: Date,
+): C[] {
+  const out = [...chunks];
+  for (const c of chunks) {
+    if (!c.repeat || !c.due_at || c.done) continue;
+    const anchor = new Date(c.repeat_from ?? c.due_at);
+    const length = c.ends_at ? Date.parse(c.ends_at) - Date.parse(c.due_at) : null;
+    let t = nextOccurrence(anchor, c.repeat, new Date(Math.max(Date.parse(c.due_at), from.getTime() - 1)));
+    for (let n = 0; t < to && n < 400; n++) {
+      out.push({ ...c, due_at: t.toISOString(), ends_at: length == null ? null : new Date(t.getTime() + length).toISOString() });
+      t = nextOccurrence(anchor, c.repeat, t);
+    }
+  }
+  return out;
 }

@@ -104,6 +104,7 @@ export const ChunkNode = memo(function ChunkNode({ data }: NodeProps<ChunkNodeT>
             {chunk.due_at && (
               <span className={overdue ? "text-rose-300" : ""} title={formatWhen(chunk.due_at)}>
                 {relativeTime(chunk.due_at, now)}
+                {chunk.repeat && " ↻"}
               </span>
             )}
             {chunk.items.length > 0 && (

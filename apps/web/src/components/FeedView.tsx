@@ -404,6 +404,7 @@ function Card({
           {chunk.due_at && (
             <span className="rounded-full bg-k-reminder/10 px-2 py-0.5 text-xs text-k-reminder" title={formatWhen(chunk.due_at)}>
               ⏰ {relativeTime(chunk.due_at)}
+              {chunk.repeat && <span title={`Repeats ${chunk.repeat}`}> ↻</span>}
             </span>
           )}
           {chunk.url && <span className="rounded-full bg-k-link/10 px-2 py-0.5 text-xs text-k-link">{domainOf(chunk.url)}</span>}

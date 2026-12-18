@@ -2,6 +2,7 @@ import "server-only";
 import { query, queryOne } from "./db";
 import { describeCapture, sortCapture } from "./ai";
 import { firstUrl, unfurl } from "./unfurl";
+import { isRepeat, nextOccurrence, type Repeat } from "./repeat";
 
 export type Chunk = {
   id: string;
@@ -15,6 +16,9 @@ export type Chunk = {
   due_at: string | null;
   ends_at: string | null;
   all_day: boolean;
+  repeat: Repeat | null;
+  /** When the series started: occurrences are counted from it, so the 31st stays the 31st. */
+  repeat_from: string | null;
   remind_status: string | null;
   sorted_by: string | null;
   url: string | null;
@@ -31,7 +35,7 @@ export type Chunk = {
 
 export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
 
-const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, remind_status, sorted_by, url, link_title, link_image,
+const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, repeat, repeat_from, remind_status, sorted_by, url, link_title, link_image,
   source, status, done, pos_x, pos_y, created_at, updated_at`;
 
 function normalize(row: Record<string, unknown>): Chunk {
@@ -43,6 +47,7 @@ function normalize(row: Record<string, unknown>): Chunk {
     tags: r.tags ?? [],
     due_at: iso(r.due_at),
     ends_at: iso(r.ends_at),
+    repeat_from: iso(r.repeat_from),
     created_at: iso(r.created_at)!,
     updated_at: iso(r.updated_at)!,
   };
@@ -143,7 +148,9 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
          link_title = $11, link_image = $12, status = 'ready', updated_at = now(),
          sorted_by = $14, sorted_at = now(),
          sort_attempts = case when $14 = 'llm' then 0 else sort_attempts + 1 end,
-         description = coalesce($15, description)
+         description = coalesce($15, description),
+         repeat = case when $13 then $16 else repeat end,
+         repeat_from = case when $13 then $8 else repeat_from end
        where user_id = $1 and id = $2`,
       [
         userId,
@@ -161,8 +168,10 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
         found,
         sorted.by,
         sorted.description,
+        sorted.repeat,
       ],
     );
+    await rollRepeats(id);
     if (sorted.by === "llm") {
       // The AI answers again: let rule-sorted captures retry now rather than after their backoff.
       await query(`update chunks set sort_attempts = 0, sorted_at = null where user_id = $1 and sorted_by = 'rules' and sort_attempts > 0`, [userId]);
@@ -194,6 +203,7 @@ export type ChunkPatch = Partial<{
   due_at: string | null;
   ends_at: string | null;
   all_day: boolean;
+  repeat: Repeat | null;
   done: boolean;
   pos_x: number | null;
   pos_y: number | null;
@@ -219,13 +229,23 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
   if (patch.kind !== undefined) add("kind = ?", patch.kind);
   if (patch.tags !== undefined) add("tags = ?", patch.tags.slice(0, 8));
   if (patch.items !== undefined) add("items = ?::jsonb", JSON.stringify(patch.items.slice(0, 100)));
+  if (patch.done === true) {
+    // Ticking off a repeating capture moves it on to its next time instead.
+    const c = await getChunk(userId, id);
+    if (c?.repeat && c.due_at) {
+      await advance(c, new Date(Math.max(Date.now(), Date.parse(c.due_at))), await zoneOf(userId));
+      delete patch.done;
+    }
+  }
   if (patch.done !== undefined) add("done = ?", patch.done);
   if (patch.pos_x !== undefined) add("pos_x = ?", patch.pos_x);
   if (patch.pos_y !== undefined) add("pos_y = ?", patch.pos_y);
   if (patch.ends_at !== undefined) add("ends_at = ?", patch.ends_at);
   if (patch.all_day !== undefined) add("all_day = ?", patch.all_day);
+  let dueParam: string | null = null;
   if (patch.due_at !== undefined) {
     add("due_at = ?", patch.due_at);
+    dueParam = `$${params.length}::timestamptz`;
     // A new or moved time re-arms the reminder, but only if it's still ahead.
     params.push(patch.due_at);
     const p = `$${params.length}`;
@@ -235,9 +255,45 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
       sets.push(`ends_at = case when ends_at is null or due_at is null or ${p}::timestamptz is null then null else ${p}::timestamptz + (ends_at - due_at) end`);
     }
   }
+  if (patch.repeat !== undefined) add("repeat = ?", patch.repeat);
+  // A series counts from its latest hand-set start.
+  if (patch.due_at !== undefined || patch.repeat !== undefined) sets.push(`repeat_from = ${dueParam ?? "due_at"}`);
   if (!sets.length) return getChunk(userId, id);
   await query(`update chunks set ${sets.join(", ")}, updated_at = now() where user_id = $1 and id = $2`, params);
+  await rollRepeats(id);
   return getChunk(userId, id);
+}
+
+const zoneOf = async (userId: string) =>
+  (await queryOne<{ timezone: string }>(`select timezone from users where id = $1`, [userId]))?.timezone ?? "UTC";
+
+/** Moves a repeating capture to its first time after `after`, keeping its length, and re-arms the reminder. */
+async function advance(c: Pick<Chunk, "id" | "repeat" | "repeat_from" | "due_at">, after: Date, timeZone: string) {
+  if (!c.repeat || !c.due_at) return;
+  const next = nextOccurrence(new Date(c.repeat_from ?? c.due_at), c.repeat, after, timeZone);
+  await query(
+    `update chunks set due_at = $2, ends_at = ends_at + ($2::timestamptz - due_at), remind_status = 'pending', done = false, updated_at = now()
+      where id = $1`,
+    [c.id, next.toISOString()],
+  );
+}
+
+/**
+ * Repeating captures whose time has passed (their reminder went out, or the time was
+ * set in the past) move on to their next time. Pass an id to check just that one.
+ */
+export async function rollRepeats(id?: string) {
+  const rows = await query<{ id: string; repeat: Repeat; repeat_from: unknown; due_at: unknown; timezone: string }>(
+    `select c.id, c.repeat, c.repeat_from, c.due_at, u.timezone from chunks c join users u on u.id = c.user_id
+      where c.repeat is not null and c.due_at <= now() and c.remind_status is distinct from 'pending'
+        and c.remind_status is distinct from 'sending' ${id ? "and c.id = $1" : ""} limit 200`,
+    id ? [id] : [],
+  );
+  const iso = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
+  for (const r of rows) {
+    if (!isRepeat(r.repeat)) continue;
+    await advance({ id: r.id, repeat: r.repeat, repeat_from: iso(r.repeat_from), due_at: iso(r.due_at) }, new Date(), r.timezone || "UTC");
+  }
 }
 
 export async function deleteChunk(userId: string, id: string) {

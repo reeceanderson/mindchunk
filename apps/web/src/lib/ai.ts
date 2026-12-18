@@ -4,6 +4,7 @@ import "server-only";
 import { z } from "zod";
 import { describeNow, findWhen, parseWhenRange } from "./dates";
 import { firstUrl } from "./unfurl";
+import { findRepeat, isRepeat, zoneOffsetMinutes, type Repeat } from "./repeat";
 
 /**
  * AI sorting through any OpenAI-compatible chat endpoint
@@ -41,6 +42,8 @@ export type SortResult = {
   dueAt: Date | null;
   endsAt: Date | null;
   allDay: boolean;
+  /** Set when the capture says it recurs ("every monday", "monthly"). */
+  repeat: Repeat | null;
   items: { text: string; done: boolean }[];
   related: { id: string; reason: string }[];
   by: "llm" | "rules";
@@ -55,6 +58,7 @@ const LlmReply = z.object({
   description: z.preprocess((v) => (v == null || v === "" ? null : String(v)), z.string().nullable()).optional(),
   tags: z.preprocess((v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []), z.array(LooseString)),
   when: z.preprocess((v) => (v == null || v === "" ? null : String(v)), z.string().nullable()).optional(),
+  repeat: z.preprocess((v) => (v == null ? null : String(v).toLowerCase().trim()), z.string().nullable()).optional(),
   items: z.preprocess((v) => (Array.isArray(v) ? v : []), z.array(LooseString)).optional(),
   related: z
     .preprocess(
@@ -81,6 +85,7 @@ Fields:
 - "description": ${DESCRIPTION_RULE}
 - "tags": 1-3 lowercase single-word or hyphenated topics saying what the capture is ABOUT (its subject, e.g. "garden", "design", "family", "health", "finance"). Never use generic labels such as "inbox", "note", "misc", "general", "other", "stuff", or the kind itself ("task", "reminder", "idea"...). If the capture is vague, infer the most likely subject from its words and context. Reuse one of the user's existing tags when it genuinely fits, so related things cluster together.
 - "when": for reminders, events, and tasks with a deadline, the time phrase copied EXACTLY from the capture, including any end time (e.g. "tomorrow at 3pm", "friday 2-4pm", "in 20 minutes", "next friday"). null otherwise.
+- "repeat": "daily", "weekly", "monthly" or "yearly" when the capture says it recurs ("every day", "each monday", "monthly", "every year", a birthday), else null. "when" then holds the first time, e.g. "every monday at 9am" → "when": "monday at 9am".
 - "items": for lists, each item as a short string. [] otherwise.
 - "related": up to 3 of the user's recent captures that are clearly about the same thing, as {"id": "...", "reason": "3-6 words"}. [] if none. Only use ids from the list given.`;
 }
@@ -217,7 +222,8 @@ const STOPWORDS = new Set(
     "i me my we our you your he she they them his her their remind remember dont forget need needs want wants should must could would " +
     "get got make made do does did done go going have has had just maybe also really very some any more most next last today tomorrow " +
     "tonight morning evening week month year monday tuesday wednesday thursday friday saturday sunday plan check look think try call email " +
-    "text send book pick write note thing things something test idea ideas todo task what when where which who why how").split(" "),
+    "text send book pick write note thing things something test idea ideas todo task what when where which who why how " +
+    "every each daily weekly monthly yearly annually nightly day days week weeks month months year years").split(" "),
 );
 
 /** Guesses 1-2 subject tags from the words of a capture, in the order they appear. */
@@ -257,7 +263,12 @@ export function sortWithRules(input: SortInput): SortResult {
   const bulletLines = lines.filter((l) => /^([-*•]|\d+[.)])\s+/.test(l));
   const hashtags = [...text.matchAll(/#([\p{L}\p{N}_-]+)/gu)].map((m) => m[1]);
   const url = firstUrl(text);
-  const when = findWhen(text, input.timeZone, input.now);
+  const repeat = findRepeat(text);
+  // "every monday at 9" reads as "monday at 9" for the first time; "on the 1st" is handled in withRepeat.
+  const unrepeated = repeat ? text.replace(repeat.repeat === "monthly" ? MONTH_DAY : /$^/, " ") : text;
+  const bare = repeat?.phrase.replace(/^(every|each)\s*/i, "") ?? "";
+  const timed = repeat ? unrepeated.replace(repeat.phrase, bare) : text;
+  const when = findWhen(timed, input.timeZone, input.now);
   const remindWords = /\b(remind|don'?t forget|remember to|at \d|tomorrow|tonight|next week|appointment|meeting|deadline|due)\b/i.test(text);
 
   let kind: Kind = "note";
@@ -268,7 +279,7 @@ export function sortWithRules(input: SortInput): SortResult {
     items = raw.map((l) => ({ text: l.replace(/^([-*•]|\d+[.)])\s+/, "").trim(), done: false })).filter((i) => i.text);
   } else if (when?.date && (when.end || /\b(meeting|appointment|dinner|lunch|breakfast|party|interview|flight|class|lecture|session|concert|wedding|gig|match|game|call with|meet with)\b/i.test(text))) {
     kind = "event";
-  } else if (when?.date && (remindWords || /^(call|email|text|meet|pay|book|send|pick up)\b/i.test(text))) {
+  } else if (repeat || (when?.date && (remindWords || /^(call|email|text|meet|pay|book|send|pick up)\b/i.test(text)))) {
     kind = "reminder";
   } else if (url && text.replace(url, "").trim().length < 40) {
     kind = "link";
@@ -288,7 +299,10 @@ export function sortWithRules(input: SortInput): SortResult {
         ? "Saved link"
         : kind === "list" && bulletLines.length >= 2 && /^([-*•]|\d+[.)])\s+/.test(lines[0])
           ? `${items.slice(0, 2).map((i) => i.text).join(", ")}${items.length > 2 ? "…" : ""}`
-          : titleFrom(text, kind === "reminder" || kind === "event" ? when?.phrase : undefined),
+          : titleFrom(
+              repeat ? unrepeated.replace(repeat.phrase, " ") : text,
+              repeat ? when?.phrase.replace(bare, " ").trim() : kind === "reminder" || kind === "event" ? when?.phrase : undefined,
+            ),
     summary: null,
     description: null,
     // Your own hashtags first, then matching existing tags, then a guessed subject;
@@ -301,6 +315,7 @@ export function sortWithRules(input: SortInput): SortResult {
     dueAt: kind === "reminder" || kind === "event" || kind === "task" ? (when?.date ?? null) : null,
     endsAt: kind === "event" ? (when?.end ?? null) : null,
     allDay: (kind === "reminder" || kind === "event" || kind === "task") && Boolean(when?.allDay),
+    repeat: repeat?.repeat ?? null,
     items,
     related: [],
     by: "rules",
@@ -308,6 +323,41 @@ export function sortWithRules(input: SortInput): SortResult {
 }
 
 export async function sortCapture(input: SortInput): Promise<SortResult> {
+  return withRepeat(await sortOnce(input), input);
+}
+
+/**
+ * A repeating capture is a reminder (or keeps its event, task or list kind) and needs
+ * a first time: without one it starts at the next 9:00 in the user's zone.
+ */
+function withRepeat(r: SortResult, input: SortInput): SortResult {
+  if (!r.repeat) return r;
+  const kind = ["reminder", "event", "task", "list"].includes(r.kind) ? r.kind : "reminder";
+  const now = input.now ?? new Date();
+  const off = zoneOffsetMinutes(input.timeZone, now);
+  const wall = new Date(now.getTime() + off * 60000);
+  // "every month on the 1st", "monthly on the 15th": that day, at the time given or 9:00.
+  const day = r.repeat === "monthly" ? Number(input.text.match(MONTH_DAY)?.[1]) : NaN;
+  if (day >= 1 && day <= 31) {
+    const at = r.dueAt ? new Date(r.dueAt.getTime() + zoneOffsetMinutes(input.timeZone, r.dueAt) * 60000) : null;
+    const [h, m] = at ? [at.getUTCHours(), at.getUTCMinutes()] : [9, 0];
+    for (let i = 0; i < 3; i++) {
+      const y = wall.getUTCFullYear();
+      const mo = wall.getUTCMonth() + i;
+      const last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+      const t = Date.UTC(y, mo, Math.min(day, last), h, m) - off * 60000;
+      if (t > now.getTime()) return { ...r, kind, dueAt: new Date(t), endsAt: null, allDay: false };
+    }
+  }
+  if (r.dueAt) return { ...r, kind };
+  let nine = Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate(), 9) - off * 60000;
+  if (nine <= now.getTime()) nine += 86_400_000;
+  return { ...r, kind, dueAt: new Date(nine), endsAt: null, allDay: false };
+}
+
+const MONTH_DAY = /\b(?:on\s+)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?:\s+of\s+(?:the|each|every)\s+month)?\b/i;
+
+async function sortOnce(input: SortInput): Promise<SortResult> {
   const fallback = sortWithRules(input);
   if (!llmConfigured()) return fallback;
 
@@ -317,13 +367,16 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
       { role: "user", content: userPrompt(input) },
     ]);
     const parsed = LlmReply.parse(extractJson(reply));
-    const kind = (KINDS as readonly string[]).includes(parsed.kind) ? (parsed.kind as Kind) : fallback.kind;
+    const repeat = isRepeat(parsed.repeat) ? parsed.repeat : fallback.repeat;
+    const named = (KINDS as readonly string[]).includes(parsed.kind) ? (parsed.kind as Kind) : fallback.kind;
+    const kind: Kind = repeat && !["reminder", "event", "task", "list"].includes(named) ? "reminder" : named;
     const recentIds = new Set(input.recent.map((r) => r.id));
 
     // Never trust the model with date arithmetic: it copies the phrase, chrono resolves it.
     let when: { start: Date; end: Date | null; allDay: boolean } | null = null;
-    if (kind === "reminder" || kind === "event" || kind === "task") {
-      when = (parsed.when && parseWhenRange(parsed.when, input.timeZone, input.now)) || null;
+    if (kind === "reminder" || kind === "event" || kind === "task" || repeat) {
+      const phrase = parsed.when?.replace(/^\s*(every|each)\s+/i, "");
+      when = (phrase && parseWhenRange(phrase, input.timeZone, input.now)) || null;
       if (!when && kind !== "task") {
         const found = findWhen(input.text, input.timeZone, input.now);
         if (found) when = { start: found.date, end: found.end, allDay: found.allDay };
@@ -337,7 +390,7 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
         : [];
 
     return {
-      kind: (kind === "reminder" || kind === "event") && !dueAt ? "task" : kind,
+      kind: (kind === "reminder" || kind === "event") && !dueAt && !repeat ? "task" : kind,
       title: (parsed.title.trim() || fallback.title).replace(/[.]+$/, "").slice(0, 80),
       summary: parsed.summary?.trim().slice(0, 240) || null,
       description: parsed.description?.trim().slice(0, 320) || null,
@@ -346,6 +399,7 @@ export async function sortCapture(input: SortInput): Promise<SortResult> {
       dueAt,
       endsAt: kind === "event" ? (when?.end ?? null) : null,
       allDay: when?.allDay ?? false,
+      repeat,
       items: items.length ? items : kind === "list" ? fallback.items : [],
       related: (parsed.related ?? [])
         .filter((r) => recentIds.has(r.id))

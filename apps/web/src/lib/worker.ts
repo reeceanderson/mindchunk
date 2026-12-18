@@ -2,7 +2,7 @@ import "server-only";
 import { query } from "./db";
 import { sendPush } from "./push";
 import { pollTelegramForever, sendTelegram, telegramEnabled } from "./telegram";
-import { processChunk, retagWithAi } from "./chunks";
+import { processChunk, retagWithAi, rollRepeats } from "./chunks";
 import { llmConfigured } from "./ai";
 
 /**
@@ -36,6 +36,8 @@ export async function fireDueReminders(): Promise<number> {
     // "sent" even with no channel: the web app shows it as due either way.
     await query(`update chunks set remind_status = 'sent' where id = $1`, [r.id]);
   }
+  // Repeating ones move straight on to their next time.
+  if (due.length) await rollRepeats();
   return due.length;
 }
 
@@ -62,6 +64,7 @@ export function startWorker() {
     busy = true;
     try {
       await fireDueReminders();
+      await rollRepeats();
       await retryStuck();
       if (llmConfigured()) await retagWithAi();
     } catch (err) {

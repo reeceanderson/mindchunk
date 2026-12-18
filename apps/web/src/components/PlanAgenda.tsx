@@ -7,7 +7,7 @@ import type { Chunk } from "./useChunks";
 import type { OpenMenu } from "./ContextMenu";
 import { kindMeta, tagColor } from "./kinds";
 import { useNow } from "./useNow";
-import { addDays, dayKey, fmtMonth, fmtTime, sameDay, startOfDay, weekDays } from "./calendarDates";
+import { addDays, dayKey, fmtMonth, fmtTime, sameDay, startOfDay, weekDays, withRepeats } from "./calendarDates";
 
 type Props = {
   chunks: Chunk[];
@@ -31,7 +31,7 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
 
   const byDay = useMemo(() => {
     const m = new Map<string, Chunk[]>();
-    for (const c of chunks) {
+    for (const c of withRepeats(chunks, addDays(day, -7), addDays(day, 14))) {
       if (!c.due_at) continue;
       const k = dayKey(new Date(c.due_at));
       m.set(k, [...(m.get(k) ?? []), c]);
@@ -39,7 +39,7 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
     for (const list of m.values())
       list.sort((a, b) => Number(b.all_day) - Number(a.all_day) || Date.parse(a.due_at!) - Date.parse(b.due_at!));
     return m;
-  }, [chunks]);
+  }, [chunks, day]);
 
   const unscheduled = useMemo(() => chunks.filter((c) => !c.due_at && !c.done && c.status !== "processing"), [chunks]);
   const items = byDay.get(dayKey(day)) ?? [];
@@ -110,7 +110,10 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
                   style={{ borderLeft: `3px solid ${meta.color}` }}
                 >
                   <button onClick={(e) => onSelect(c.id, e)} className="min-w-0 flex-1 px-3 py-2.5 text-left">
-                    <div className={`truncate text-[15px] font-semibold ${c.done ? "line-through" : ""}`}>{c.title ?? c.raw}</div>
+                    <div className={`truncate text-[15px] font-semibold ${c.done ? "line-through" : ""}`}>
+                      {c.title ?? c.raw}
+                      {c.repeat && <span className="ml-1 font-normal text-accent" title={`Repeats ${c.repeat}`}>↻</span>}
+                    </div>
                     <div className="truncate text-xs text-ink-400">
                       <span style={{ color: meta.color }}>{meta.label}</span>
                       {c.tags[0] && (

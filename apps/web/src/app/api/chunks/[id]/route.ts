@@ -1,5 +1,6 @@
 import { deleteChunk, getChunk, processChunk, updateChunk, type ChunkPatch } from "@/lib/chunks";
 import { KINDS } from "@/lib/ai";
+import { isRepeat } from "@/lib/repeat";
 import { body, fail, json, withUser } from "@/lib/http";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -37,6 +38,7 @@ export const PATCH = withUser(async (user, req, { params }: Ctx) => {
     patch.ends_at = b.ends_at ? new Date(b.ends_at).toISOString() : null;
   }
   if (typeof b.all_day === "boolean") patch.all_day = b.all_day;
+  if (b.repeat === null || isRepeat(b.repeat)) patch.repeat = b.repeat;
   if (b.pos_x === null || Number.isFinite(b.pos_x)) patch.pos_x = b.pos_x ?? null;
   if (b.pos_y === null || Number.isFinite(b.pos_y)) patch.pos_y = b.pos_y ?? null;
 

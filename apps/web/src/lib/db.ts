@@ -66,6 +66,9 @@ alter table chunks add column if not exists sorted_by text;
 alter table chunks add column if not exists sorted_at timestamptz;
 alter table chunks add column if not exists sort_attempts int not null default 0;
 alter table chunks add column if not exists description text;
+-- Repeating reminders: 'daily' | 'weekly' | 'monthly' | 'yearly', counted from repeat_from.
+alter table chunks add column if not exists repeat text;
+alter table chunks add column if not exists repeat_from timestamptz;
 -- Captures from before sorted_by existed whose only tags are the rules' filler tags were rule-sorted.
 update chunks set sorted_by = 'rules' where sorted_by is null and status = 'ready'
   and tags <@ array['inbox','notes','reminders','events','tasks','lists','links','ideas']::text[];

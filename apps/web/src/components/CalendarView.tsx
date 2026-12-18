@@ -21,6 +21,7 @@ import {
   startOfDay,
   weekDays,
   weekdayShort,
+  withRepeats,
 } from "./calendarDates";
 
 type Patch = { due_at?: string | null; ends_at?: string | null; all_day?: boolean };
@@ -67,7 +68,11 @@ export default function CalendarView({ chunks, selectedId, onSelect, onSchedule,
   const [quick, setQuick] = useState<QuickAdd | null>(null);
   const drag = useRef<Drag | null>(null);
 
-  const scheduled = useMemo(() => chunks.filter((c) => c.due_at), [chunks]);
+  // Repeating captures show at each of their times around the shown dates.
+  const scheduled = useMemo(
+    () => withRepeats(chunks, addDays(startOfDay(cursor), -50), addDays(startOfDay(cursor), 50)).filter((c) => c.due_at),
+    [chunks, cursor],
+  );
   const unscheduled = useMemo(() => {
     const rank = (k: string) => (["task", "event", "reminder", "list"].includes(k) ? 0 : 1);
     return chunks.filter((c) => !c.due_at && !c.done && c.status !== "processing").sort((a, b) => rank(a.kind) - rank(b.kind));

@@ -6,6 +6,7 @@ import { Check, ExternalLink, Link2, Plus, RefreshCw, Sparkles, Trash2, X } from
 import type { Chunk, ChunkLink } from "./useChunks";
 import { useIsPhone } from "./useIsPhone";
 import Sheet from "./Sheet";
+import RepeatPicker, { repeatPatch, repeatText } from "./RepeatPicker";
 import { KIND_META, KIND_ORDER, domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
 
 type Props = {
@@ -98,11 +99,13 @@ function WhenField({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>
           )}
         </div>
       )}
+      <RepeatPicker value={chunk.repeat} onChange={(r) => save(repeatPatch(chunk, r))} />
       {start && (
         <p className="text-xs text-ink-400">
           {chunk.all_day ? start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " · all day" : formatWhen(chunk.due_at!)}
           {" · "}
           {chunk.remind_status === "sent" ? "reminder sent" : relativeTime(chunk.due_at!)}
+          {chunk.repeat && ` · repeats ${repeatText(chunk)}`}
         </p>
       )}
     </div>
