@@ -1,8 +1,10 @@
 import { router } from "expo-router";
-import { memo } from "react";
+import * as Haptics from "expo-haptics";
+import { memo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import type { Chunk } from "@/lib/types";
+import { ChunkMenu } from "./ChunkMenu";
 import { C, domainOf, kindOf, relativeTime, tagColor } from "@/lib/theme";
 
 export const ChunkCard = memo(function ChunkCard({ chunk, index = 0 }: { chunk: Chunk; index?: number }) {
@@ -10,15 +12,27 @@ export const ChunkCard = memo(function ChunkCard({ chunk, index = 0 }: { chunk: 
   const processing = chunk.status === "processing";
   const overdue = chunk.due_at && !chunk.done && new Date(chunk.due_at).getTime() < Date.now();
   const doneItems = chunk.items.filter((i) => i.done).length;
+  const [menu, setMenu] = useState(false);
+  const openMenu = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setMenu(true);
+  };
 
   return (
     <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * 30).springify().damping(18)} exiting={FadeOut} layout={LinearTransition.springify().damping(20)}>
-      <Pressable onPress={() => router.push({ pathname: "/chunk/[id]", params: { id: chunk.id } })} style={({ pressed }) => [s.card, chunk.done && s.done, pressed && s.pressed]}>
+      <Pressable
+        onPress={() => router.push({ pathname: "/chunk/[id]", params: { id: chunk.id } })}
+        onLongPress={openMenu}
+        delayLongPress={350}
+        style={({ pressed }) => [s.card, chunk.done && s.done, pressed && s.pressed]}>
         <View style={[s.accent, { backgroundColor: k.color, opacity: processing ? 0.3 : 0.9 }]} />
         <View style={s.head}>
           {processing ? <ActivityIndicator size="small" color={k.color} style={s.spinner} /> : <Text style={s.emoji}>{k.emoji}</Text>}
           <Text style={[s.kind, { color: k.color }]}>{processing ? "sorting…" : k.label.toUpperCase()}</Text>
           <Text style={s.time}>{relativeTime(chunk.created_at)}</Text>
+          <Pressable onPress={openMenu} hitSlop={12} style={({ pressed }) => [s.more, pressed && s.morePressed]} accessibilityLabel="More actions">
+            <Text style={s.moreText}>⋯</Text>
+          </Pressable>
         </View>
         <Text style={[s.title, chunk.done && s.strike]} numberOfLines={2}>
           {chunk.title ?? chunk.raw}
@@ -40,6 +54,7 @@ export const ChunkCard = memo(function ChunkCard({ chunk, index = 0 }: { chunk: 
           </Animated.View>
         )}
       </Pressable>
+      {menu && <ChunkMenu chunk={chunk} onClose={() => setMenu(false)} />}
     </Animated.View>
   );
 });
@@ -54,6 +69,9 @@ const s = StyleSheet.create({
   emoji: { fontSize: 12 },
   kind: { fontSize: 11, fontWeight: "600", letterSpacing: 0.8 },
   time: { marginLeft: "auto", color: C.faint, fontSize: 12 },
+  more: { marginLeft: 4, marginRight: -6, paddingHorizontal: 6, height: 22, borderRadius: 11, justifyContent: "center" },
+  morePressed: { backgroundColor: C.surface2 },
+  moreText: { color: C.muted, fontSize: 18, lineHeight: 20, fontWeight: "700" },
   title: { color: C.text, fontSize: 16, lineHeight: 22, fontWeight: "500" },
   strike: { textDecorationLine: "line-through", color: C.muted },
   meta: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, alignItems: "center" },

@@ -41,8 +41,8 @@ export default function Capture() {
   const pop = useSharedValue(1);
   const cometY = useSharedValue(0);
   const cometO = useSharedValue(0);
-  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
-  const cometStyle = useAnimatedStyle(() => ({ opacity: cometO.value, transform: [{ translateY: cometY.value }, { scale: 1 + cometY.value / 900 }] }));
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
+  const cometStyle = useAnimatedStyle(() => ({ opacity: cometO.get(), transform: [{ translateY: cometY.get() }, { scale: 1 + cometY.get() / 900 }] }));
 
   async function send() {
     const value = text.trim();

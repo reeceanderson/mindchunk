@@ -6,9 +6,11 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ChunksProvider } from "@/lib/chunks";
+import { initPush } from "@/lib/push";
 import { C } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
+initPush();
 
 const theme = {
   ...DarkTheme,

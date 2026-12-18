@@ -22,7 +22,7 @@ export default function Login() {
   useEffect(() => {
     glow.set(withRepeat(withSequence(withTiming(1, { duration: 2400 }), withTiming(0.5, { duration: 2400 })), -1));
   }, [glow]);
-  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value, transform: [{ scale: 0.8 + glow.value * 0.4 }] }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.get(), transform: [{ scale: 0.8 + glow.get() * 0.4 }] }));
 
   async function requestCode() {
     setBusy(true);

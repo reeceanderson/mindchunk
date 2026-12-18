@@ -54,7 +54,7 @@ export default function MapCanvas({ chunks, links, hubLabel }: Props) {
     minDistance: 4,
     onBegin: () => {
       "worklet";
-      start.set({ s: scale.value, x: tx.value, y: ty.value });
+      start.set({ s: scale.get(), x: tx.get(), y: ty.get() });
     },
     onUpdate: (e) => {
       "worklet";
@@ -66,7 +66,7 @@ export default function MapCanvas({ chunks, links, hubLabel }: Props) {
   const pinch = usePinchGesture({
     onBegin: () => {
       "worklet";
-      start.set({ s: scale.value, x: tx.value, y: ty.value });
+      start.set({ s: scale.get(), x: tx.get(), y: ty.get() });
     },
     onUpdate: (e) => {
       "worklet";
@@ -94,14 +94,14 @@ export default function MapCanvas({ chunks, links, hubLabel }: Props) {
   const gesture = useSimultaneousGestures(pan, pinch, doubleTap);
 
   const world = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
+    transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
   }));
 
   const breathe = useSharedValue(0);
   useEffect(() => {
     breathe.set(withRepeat(withSequence(withTiming(1, { duration: 2500 }), withTiming(0, { duration: 2500 })), -1));
   }, [breathe]);
-  const glow = useAnimatedStyle(() => ({ opacity: 0.35 + breathe.value * 0.4, transform: [{ scale: 1 + breathe.value * 0.2 }] }));
+  const glow = useAnimatedStyle(() => ({ opacity: 0.35 + breathe.get() * 0.4, transform: [{ scale: 1 + breathe.get() * 0.2 }] }));
 
   const ids = new Set(chunks.map((c) => c.id));
   const tagPos = new Map(layout.tags.map((t) => [t.tag, t.pos]));
