@@ -61,7 +61,7 @@ export default function Upcoming() {
 
   return (
     <SafeAreaView style={s.screen} edges={["top"]}>
-      <Text style={s.h1}>Upcoming</Text>
+      <Text style={s.h1}>Plan</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.strip}>
         {strip.map(({ t, date, items }) => {
           const on = day === t;
@@ -111,7 +111,7 @@ export default function Upcoming() {
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         ListEmptyComponent={
           <Text style={s.empty}>
-            {day !== null ? "Nothing planned this day." : "Nothing scheduled. Try “dinner with Sam friday 7-9pm” on the Capture tab."}
+            {day !== null ? "Nothing planned this day." : "Nothing scheduled. Try “dinner with Sam friday 7-9pm” on the Feed tab."}
           </Text>
         }
       />
