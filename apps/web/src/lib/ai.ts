@@ -130,8 +130,12 @@ async function callLlm(input: SortInput): Promise<string> {
   };
   if (process.env.LLM_JSON_MODE === "true") body.response_format = { type: "json_object" };
 
-  const res = await fetch(`${base}/chat/completions`, {
+  const url = `${base}/chat/completions`;
+  const res = await fetch(url, {
     method: "POST",
+    // A followed redirect turns this POST into a GET, which servers answer with a
+    // confusing "Cannot GET". Stop and say where it pointed instead.
+    redirect: "manual",
     headers: {
       "Content-Type": "application/json",
       ...(process.env.LLM_API_KEY ? { Authorization: `Bearer ${process.env.LLM_API_KEY}` } : {}),
@@ -139,7 +143,16 @@ async function callLlm(input: SortInput): Promise<string> {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS) || 45_000),
   });
-  if (!res.ok) throw new Error(`LLM endpoint ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (res.status >= 300 && res.status < 400) {
+    const to = res.headers.get("location");
+    throw new Error(`LLM endpoint ${url} redirects (${res.status}) to ${to ?? "?"}. Set LLM_BASE_URL to the address it redirects to (for example https:// instead of http://).`);
+  }
+  if (!res.ok) {
+    // Error pages are often HTML: keep just their text.
+    const text = (await res.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+    const hint = res.status === 404 ? " Check LLM_BASE_URL: it should be the base that ends in /v1, without /chat/completions." : "";
+    throw new Error(`LLM endpoint ${url} answered ${res.status}: ${text}.${hint}`);
+  }
   const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new Error("LLM reply had no content");
