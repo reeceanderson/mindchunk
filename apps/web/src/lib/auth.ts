@@ -94,10 +94,21 @@ export async function currentUser(): Promise<User | null> {
   return userFromToken(await currentToken());
 }
 
-export const sessionCookieOptions = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
-  path: "/",
-  maxAge: SESSION_DAYS * 24 * 60 * 60,
-};
+/**
+ * The cookie is HTTPS-only whenever the request came over HTTPS (directly or through
+ * a proxy such as Tailscale serve, Caddy or a Cloudflare Tunnel). Over plain http on
+ * a home network (http://192.168.x.x:3000) a Secure cookie would be dropped by the
+ * browser and sign-in would loop, so it is left off there.
+ * COOKIE_SECURE=true or false overrides the guess.
+ */
+export function sessionCookieOptions(req: Request) {
+  const forced = process.env.COOKIE_SECURE;
+  const proto = req.headers.get("x-forwarded-proto")?.split(",")[0].trim() ?? new URL(req.url).protocol.replace(":", "");
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: forced ? forced === "true" : proto === "https",
+    path: "/",
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
+  };
+}

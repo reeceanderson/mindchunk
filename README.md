@@ -53,7 +53,11 @@ cp apps/web/.env.example .env      # set LLM_*, ALLOWED_EMAILS, TELEGRAM_BOT_TOK
 docker compose up -d               # http://<server>:3000
 ```
 
-Data lives in `./data`; back up that folder. If the aggregator runs on the same machine, use `LLM_BASE_URL=http://host.docker.internal:<port>/v1`. Without Docker: `cd apps/web && npm ci && npm run build && npm start`.
+Data lives in `./data`; back up that folder.
+
+**HTTPS with nginx in the same stack:** put your certificate and key in `deploy/certs/mindchunk.crt` and `deploy/certs/mindchunk.key`, set `server_name` in `deploy/nginx.conf`, then run `docker compose --profile proxy up -d`. To use an nginx you already run instead, copy `deploy/nginx.conf` into it and point `proxy_pass` at port 3000. Either way, nginx must send `X-Forwarded-Proto`: the app uses it to mark the sign-in cookie HTTPS-only. Over plain `http://` the cookie is left without that flag so LAN sign-in still works. `COOKIE_SECURE=true|false` overrides the guess.
+
+Update after a `git pull`: `docker compose up -d --build`. If the aggregator runs on the same machine, use `LLM_BASE_URL=http://host.docker.internal:<port>/v1`. Without Docker: `cd apps/web && npm ci && npm run build && npm start`.
 
 **Reaching it from your phone away from home:** the simplest safe route is [Tailscale](https://tailscale.com) on the server and the phone, plus `tailscale serve 3000`, which gives you an HTTPS address. A Cloudflare Tunnel works too. Avoid opening port 3000 on your router. Set `ALLOWED_EMAILS` so only you can sign in.
 

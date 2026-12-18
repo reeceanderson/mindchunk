@@ -1,10 +1,13 @@
 # Runs Mindchunk on a home server:  cp apps/web/.env.example .env  →  edit  →  docker compose up -d
+# With the HTTPS proxy too:          docker compose --profile proxy up -d   (see deploy/nginx.conf)
 services:
   web:
     build: ./apps/web
     restart: unless-stopped
     env_file: .env
     ports:
+      # Plain http for the LAN. With the nginx proxy in front, you can change this to
+      # "127.0.0.1:3000:3000" so the app is only reachable through HTTPS.
       - "3000:3000"
     volumes:
       - ./data:/app/data   # the built-in database lives here; back this folder up
@@ -12,6 +15,20 @@ services:
     # LLM_BASE_URL=http://host.docker.internal:<port>/v1
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  # Optional: nginx serving HTTPS in front of the app.
+  # Start with `docker compose --profile proxy up -d`.
+  nginx:
+    image: nginx:1.29-alpine
+    profiles: ["proxy"]
+    restart: unless-stopped
+    depends_on: [web]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
 
   # Optional: real Postgres instead of the built-in database.
   # Start with `docker compose --profile postgres up -d` and set

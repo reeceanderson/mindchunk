@@ -9,6 +9,6 @@ export async function POST(req: Request) {
 
   // The web app uses the cookie; the mobile app stores the token and sends it as a Bearer header.
   const res = NextResponse.json({ token: result.token, user: result.user });
-  res.cookies.set(SESSION_COOKIE, result.token, sessionCookieOptions);
+  res.cookies.set(SESSION_COOKIE, result.token, sessionCookieOptions(req));
   return res;
 }
