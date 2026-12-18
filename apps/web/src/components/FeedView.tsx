@@ -377,10 +377,6 @@ function Card({
           </button>
         </div>
         <div className={`font-medium leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
-        {chunk.summary && <p className="mt-1 text-sm text-ink-300">{chunk.summary}</p>}
-        {!chunk.summary && chunk.title && chunk.raw !== chunk.title && chunk.items.length === 0 && (
-          <p className="mt-1 line-clamp-3 text-sm text-ink-400">{chunk.raw}</p>
-        )}
         {chunk.items.length > 0 && (
           <ul className="mt-2 space-y-1">
             {chunk.items.slice(0, 6).map((it, i) => (
