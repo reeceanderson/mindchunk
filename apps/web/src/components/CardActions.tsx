@@ -10,6 +10,7 @@ import { useNow } from "./useNow";
 import { cleanTag, groupTagsOf, leaveGroupTags, withFront } from "./groups";
 import { useIsPhone } from "./useIsPhone";
 import Sheet from "./Sheet";
+import HoldButton from "./HoldButton";
 import RepeatPicker, { repeatPatch } from "./RepeatPicker";
 
 export type ActionsTarget = { id: string; x: number; y: number; nonce: number };
@@ -244,18 +245,31 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
 
         {/* Actions */}
         <div className="flex gap-1 rounded-2xl bg-ink-800/80 p-1">
-          <button
-            ref={firstRef}
-            onClick={done(() =>
-              chunk.repeat && !chunk.done
-                ? onUpdate(chunk.id, { done: true })
-                    .then((c) => (c as Chunk).due_at && onToast(`Done · next ${formatWhen((c as Chunk).due_at!)}`))
-                    .catch(() => onToast("Couldn't save that"))
-                : (save({ done: !chunk.done }), onToast(chunk.done ? "Restored" : `Done · in the archive for ${archiveDays} days`)),
-            )} className={tool} style={chunk.done ? undefined : { color: "#34d399" }}>
-            {chunk.done ? <Undo2 className="size-[18px]" /> : <Check className="size-[18px]" />}
-            {chunk.done ? "Undo" : "Done"}
-          </button>
+          {chunk.done ? (
+            <button ref={firstRef} onClick={done(() => (save({ done: false }), onToast("Restored")))} className={tool}>
+              <Undo2 className="size-[18px]" />
+              Undo
+            </button>
+          ) : (
+            // Press and hold, so a stray tap never finishes (and archives) something.
+            <HoldButton
+              buttonRef={firstRef}
+              label="Done (press and hold)"
+              onShortPress={() => onToast("Press and hold to mark done")}
+              onComplete={done(() =>
+                chunk.repeat
+                  ? onUpdate(chunk.id, { done: true })
+                      .then((c) => (c as Chunk).due_at && onToast(`Done · next ${formatWhen((c as Chunk).due_at!)}`))
+                      .catch(() => onToast("Couldn't save that"))
+                  : (save({ done: true }), onToast(`Done · in the archive for ${archiveDays} days`)),
+              )}
+              className={tool}
+              style={{ color: "#34d399" }}
+            >
+              <Check className="size-[18px]" />
+              Done
+            </HoldButton>
+          )}
           <button onClick={done(() => onOpen(chunk.id))} className={tool}>
             <Pencil className="size-[18px]" />
             Edit

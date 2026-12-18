@@ -6,6 +6,7 @@ import { Check, ExternalLink, Link2, Plus, RefreshCw, Sparkles, Trash2, X } from
 import type { Chunk, ChunkLink } from "./useChunks";
 import { useIsPhone } from "./useIsPhone";
 import Sheet from "./Sheet";
+import HoldButton from "./HoldButton";
 import RepeatPicker, { repeatPatch, repeatText } from "./RepeatPicker";
 import { KIND_META, KIND_ORDER, domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
 
@@ -355,12 +356,23 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
       </div>
 
       <div className={`flex items-center gap-2 border-t border-white/5 p-3 ${phone ? "bg-ink-850 px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] [&>button]:h-12 [&>button]:min-w-12 [&>button]:rounded-2xl [&>button:first-child]:text-base" : ""}`}>
-        <button
-          onClick={() => save({ done: !chunk.done })}
-          className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-medium transition active:scale-[0.98] ${chunk.done ? "bg-ink-700 text-ink-200" : "bg-k-task/15 text-k-task hover:bg-k-task/25"}`}
-        >
-          <Check className="size-4" /> {chunk.done ? "Not done" : "Done"}
-        </button>
+        {chunk.done ? (
+          <button
+            onClick={() => save({ done: false })}
+            className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink-700 text-sm font-medium text-ink-200 transition active:scale-[0.98]"
+          >
+            <Check className="size-4" /> Not done
+          </button>
+        ) : (
+          <HoldButton
+            label="Done (press and hold)"
+            onComplete={() => save({ done: true })}
+            fill="rgba(52, 211, 153, 0.35)"
+            className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-k-task/15 text-sm font-medium text-k-task transition hover:bg-k-task/25"
+          >
+            <Check className="size-4" /> Hold for done
+          </HoldButton>
+        )}
         <button onClick={() => save({ resort: true, raw })} disabled={processing} title="Sort again with AI" className="grid size-9 place-items-center rounded-xl bg-ink-800 text-ink-300 transition hover:text-ink-100 disabled:opacity-50">
           <RefreshCw className={`size-4 ${processing ? "animate-spin" : ""}`} />
         </button>
