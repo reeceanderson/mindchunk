@@ -113,7 +113,13 @@ export function useChunks() {
     await api("/api/links", { method: "POST", body: JSON.stringify({ a, b, connected }) });
   }, []);
 
-  return { chunks, links, loaded, error, refresh, create, update, remove, connect };
+  const removeTag = useCallback(async (tag: string) => {
+    setChunks((cs) => cs.map((c) => (c.tags.includes(tag) ? { ...c, tags: c.tags.filter((t) => t !== tag) } : c)));
+    const { removed } = await api<{ removed: number }>("/api/tags", { method: "DELETE", body: JSON.stringify({ tag }) });
+    return removed;
+  }, []);
+
+  return { chunks, links, loaded, error, refresh, create, update, remove, connect, removeTag };
 }
 
 export { api };

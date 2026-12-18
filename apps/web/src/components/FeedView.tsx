@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Loader2 } from "lucide-react";
 import type { Chunk } from "./useChunks";
+import type { OpenMenu } from "./ContextMenu";
 import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
 
 type Props = {
@@ -10,10 +11,11 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   sidebarOpen: boolean;
+  onMenu: OpenMenu;
 };
 
 /** Everything as cards, newest first, in a masonry layout that reflows smoothly. */
-export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen }: Props) {
+export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen, onMenu }: Props) {
   // The sidebar floats over the page, so the empty message is centred on the whole page.
   if (chunks.length === 0) {
     return (
@@ -27,7 +29,7 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen }: 
       <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4">
         <AnimatePresence initial={false}>
           {chunks.map((c, i) => (
-            <Card key={c.id} chunk={c} index={i} selected={c.id === selectedId} onClick={() => onSelect(c.id)} />
+            <Card key={c.id} chunk={c} index={i} selected={c.id === selectedId} onClick={() => onSelect(c.id)} onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })} />
           ))}
         </AnimatePresence>
       </div>
@@ -35,7 +37,19 @@ export default function FeedView({ chunks, selectedId, onSelect, sidebarOpen }: 
   );
 }
 
-function Card({ chunk, index, selected, onClick }: { chunk: Chunk; index: number; selected: boolean; onClick: () => void }) {
+function Card({
+  chunk,
+  index,
+  selected,
+  onClick,
+  onMenu,
+}: {
+  chunk: Chunk;
+  index: number;
+  selected: boolean;
+  onClick: () => void;
+  onMenu: (e: React.MouseEvent) => void;
+}) {
   const meta = kindMeta(chunk.kind);
   const processing = chunk.status === "processing";
   return (
@@ -47,6 +61,7 @@ function Card({ chunk, index, selected, onClick }: { chunk: Chunk; index: number
       transition={{ type: "spring", stiffness: 260, damping: 26, delay: Math.min(index, 12) * 0.025 }}
       whileHover={{ y: -2 }}
       onClick={onClick}
+      onContextMenu={onMenu}
       className={`group relative mb-4 block w-full break-inside-avoid overflow-hidden rounded-2xl border bg-ink-850/80 text-left shadow-lg shadow-black/20 transition-colors ${
         selected ? "border-white/30" : "border-white/[0.06] hover:border-white/15"
       }`}

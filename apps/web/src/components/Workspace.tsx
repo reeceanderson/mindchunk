@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { CheckCircle2, Circle, Copy, Crosshair, Filter, FilterX, Hash, RefreshCw, Trash2, Type, X } from "lucide-react";
 import type { User } from "@/lib/auth";
 import { useChunks, api, type Chunk } from "./useChunks";
 import MindMap from "./MindMap";
@@ -11,9 +12,11 @@ import DetailPanel from "./DetailPanel";
 import FeedView from "./FeedView";
 import CalendarView from "./CalendarView";
 import SettingsDialog from "./SettingsDialog";
+import ContextMenu, { copyText, type MenuItem, type MenuState, type OpenMenu } from "./ContextMenu";
+import { kindMeta, tagColor } from "./kinds";
 
 export default function Workspace({ user }: { user: User }) {
-  const { chunks, links, create, update, remove, connect } = useChunks();
+  const { chunks, links, create, update, remove, connect, removeTag } = useChunks();
   const [view, setView] = useState<View>("map");
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<string | null>(null);
@@ -23,6 +26,8 @@ export default function Workspace({ user }: { user: User }) {
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [settings, setSettings] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const captureRef = useRef<HTMLTextAreaElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -91,6 +96,90 @@ export default function Workspace({ user }: { user: User }) {
     [create],
   );
 
+  const say = useCallback((text: string) => {
+    const id = Date.now();
+    setToast({ text, id });
+    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2200);
+  }, []);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  // The right-click menu: what it offers depends on whether a bubble or a tag was clicked.
+  const openMenu: OpenMenu = (e, target) => {
+    e.preventDefault();
+    const items: MenuItem[] = [];
+    const copy = (text: string, what: string) => copyText(text).then((ok) => say(ok ? `Copied ${what}` : "Couldn't copy"));
+    if (target.type === "chunk") {
+      const c = chunks.find((x) => x.id === target.id);
+      if (!c) return;
+      const meta = kindMeta(c.kind);
+      items.push(
+        { heading: meta.label },
+        { label: "Open", icon: Crosshair, onSelect: () => (view === "map" ? focusOn(c.id) : setSelectedId(c.id)) },
+        { label: "Copy text", icon: Copy, onSelect: () => copy(c.raw, "text") },
+      );
+      if (c.title && c.title !== c.raw) items.push({ label: "Copy title", icon: Type, onSelect: () => copy(c.title!, "title") });
+      if (c.url) items.push({ label: "Copy link", icon: Copy, onSelect: () => copy(c.url!, "link") });
+      items.push(
+        { separator: true },
+        {
+          label: c.done ? "Mark not done" : "Mark done",
+          icon: c.done ? Circle : CheckCircle2,
+          onSelect: () => update(c.id, { done: !c.done }).catch(() => {}),
+        },
+        { label: "Re-sort with AI", icon: RefreshCw, onSelect: () => update(c.id, { resort: true }).catch(() => {}) },
+      );
+      if (c.tags.length) {
+        items.push({ separator: true }, { heading: "Remove tag" });
+        for (const t of c.tags)
+          items.push({
+            label: `#${t}`,
+            icon: X,
+            color: tagColor(t),
+            onSelect: () => update(c.id, { tags: c.tags.filter((x) => x !== t) }).catch(() => {}),
+          });
+      }
+      items.push(
+        { separator: true },
+        {
+          label: "Delete bubble",
+          icon: Trash2,
+          danger: true,
+          onSelect: () => {
+            if (selectedId === c.id) setSelectedId(null);
+            remove(c.id).catch(() => {});
+            say("Deleted");
+          },
+        },
+      );
+    } else {
+      const t = target.tag;
+      const count = chunks.filter((c) => c.tags.includes(t)).length;
+      items.push(
+        { heading: `#${t}` },
+        tag === t
+          ? { label: "Show all tags", icon: FilterX, onSelect: () => setTag(null) }
+          : { label: "Show only this tag", icon: Filter, onSelect: () => setTag(t) },
+        { label: "Copy tag", icon: Hash, onSelect: () => copy(`#${t}`, "tag") },
+      );
+      if (count)
+        items.push(
+          { separator: true },
+          {
+            label: `Remove from ${count} bubble${count === 1 ? "" : "s"}`,
+            icon: Trash2,
+            danger: true,
+            onSelect: () => {
+              if (tag === t) setTag(null);
+              removeTag(t)
+                .then((n) => say(`Removed #${t} from ${n} bubble${n === 1 ? "" : "s"}`))
+                .catch(() => say("Couldn't remove the tag"));
+            },
+          },
+        );
+    }
+    setMenu({ id: Date.now(), x: e.clientX, y: e.clientY, items });
+  };
+
   const name = user.name ?? user.email.split("@")[0];
 
   return (
@@ -109,6 +198,7 @@ export default function Workspace({ user }: { user: User }) {
               focus={focus}
               onSelect={(id, f) => (id && f ? focusOn(id) : setSelectedId(id))}
               onMoveChunk={(id, pos) => update(id, { pos_x: pos.x, pos_y: pos.y }).catch(() => {})}
+              onMenu={openMenu}
             />
           </motion.div>
         ) : view === "calendar" ? (
@@ -120,11 +210,12 @@ export default function Workspace({ user }: { user: User }) {
               onSchedule={(id, patch) => update(id, patch).catch(() => {})}
               onCreateAt={(text, schedule) => create(text, schedule)}
               sidebarOpen={!collapsed}
+              onMenu={openMenu}
             />
           </motion.div>
         ) : (
           <motion.div key="feed" className="absolute inset-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.3 }}>
-            <FeedView chunks={feedChunks} selectedId={selectedId} onSelect={setSelectedId} sidebarOpen={!collapsed} />
+            <FeedView chunks={feedChunks} selectedId={selectedId} onSelect={setSelectedId} sidebarOpen={!collapsed} onMenu={openMenu} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -144,6 +235,7 @@ export default function Workspace({ user }: { user: User }) {
         searchRef={searchRef}
         collapsed={collapsed}
         onCollapsed={setCollapsed}
+        onMenu={openMenu}
       />
 
       <DetailPanel
@@ -162,6 +254,21 @@ export default function Workspace({ user }: { user: User }) {
 
       <CaptureBar onCapture={onCapture} inputRef={captureRef} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
+
+      <AnimatePresence>{menu && <ContextMenu key={menu.id} menu={menu} onClose={closeMenu} />}</AnimatePresence>
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.id}
+            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            className="glass pointer-events-none fixed bottom-28 left-1/2 z-[60] -translate-x-1/2 rounded-full px-4 py-2 text-sm text-ink-100 shadow-xl shadow-black/40"
+          >
+            {toast.text}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }

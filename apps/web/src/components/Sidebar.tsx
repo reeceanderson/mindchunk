@@ -6,6 +6,7 @@ import { CalendarDays, ChevronDown, LayoutGrid, Network, Search, Settings, X } f
 import type { Chunk } from "./useChunks";
 import { KIND_META, KIND_ORDER, formatWhen, relativeTime, tagColor } from "./kinds";
 import { useNow } from "./useNow";
+import type { OpenMenu } from "./ContextMenu";
 
 export type View = "map" | "feed" | "calendar";
 
@@ -24,6 +25,7 @@ type Props = {
   searchRef: React.RefObject<HTMLInputElement | null>;
   collapsed: boolean;
   onCollapsed: (c: boolean) => void;
+  onMenu: OpenMenu;
 };
 
 export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Props) {
@@ -163,6 +165,7 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
                           layout
                           whileTap={{ scale: 0.94 }}
                           onClick={() => p.onTag(on ? null : t)}
+                          onContextMenu={(e) => p.onMenu(e, { type: "tag", tag: t })}
                           className="rounded-full border px-2 py-0.5 text-xs transition"
                           style={{
                             color: tagColor(t),
@@ -197,6 +200,7 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
                           >
                             <button
                               onClick={() => p.onFocus(c.id)}
+                              onContextMenu={(e) => p.onMenu(e, { type: "chunk", id: c.id })}
                               className="w-full rounded-lg px-2 py-1.5 text-left transition hover:bg-white/[0.04]"
                             >
                               <div className="truncate text-sm text-ink-200">{c.title ?? c.raw}</div>

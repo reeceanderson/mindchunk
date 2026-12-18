@@ -265,3 +265,18 @@ export async function retagWithAi(limit = 3) {
   );
   for (const r of rows) await processChunk(r.user_id, r.id);
 }
+
+/**
+ * Takes a tag off every chunk that has it; returns how many changed. That counts as
+ * a hand edit (so automatic re-sorting won't put it back), except for the rules'
+ * catch-all tags, whose chunks should still get proper tags from the AI later.
+ */
+export async function removeTag(userId: string, tag: string): Promise<number> {
+  const rows = await query<{ id: string }>(
+    `update chunks set tags = array_remove(tags, $2),
+       sorted_by = case when $3 then sorted_by else 'user' end, updated_at = now()
+     where user_id = $1 and $2 = any(tags) returning id`,
+    [userId, tag, FILLER_TAGS.includes(tag)],
+  );
+  return rows.length;
+}

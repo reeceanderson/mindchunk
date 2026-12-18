@@ -17,6 +17,7 @@ import type { Chunk, ChunkLink } from "./useChunks";
 import { INBOX, layoutMap, primaryTagOf, type Placed } from "./mapLayout";
 import { nodeTypes } from "./nodes";
 import { kindMeta } from "./kinds";
+import type { OpenMenu } from "./ContextMenu";
 
 type Props = {
   chunks: Chunk[];
@@ -29,6 +30,7 @@ type Props = {
   focus: { id: string; nonce: number } | null;
   onSelect: (id: string | null, focus?: boolean) => void;
   onMoveChunk: (id: string, pos: Placed) => void;
+  onMenu: OpenMenu;
 };
 
 const TAG_KEY = "mindchunk.tagPositions";
@@ -225,6 +227,12 @@ function MapInner(props: Props) {
       onNodeDrag={onNodeDrag}
       onNodeDragStop={onNodeDragStop}
       onNodeClick={(_, n) => n.type === "chunk" && onSelect(n.id, true)}
+      onNodeContextMenu={(e, n) => {
+        if (n.type === "chunk") props.onMenu(e, { type: "chunk", id: n.id });
+        else if (n.type === "tag") props.onMenu(e, { type: "tag", tag: (n.data as { tag: string }).tag });
+        else e.preventDefault();
+      }}
+      onPaneContextMenu={(e) => e.preventDefault()}
       onPaneClick={() => onSelect(null)}
       nodesConnectable={false}
       minZoom={0.15}
