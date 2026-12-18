@@ -7,7 +7,8 @@ import type { User } from "@/lib/auth";
 import { useChunks, api, type Chunk } from "./useChunks";
 import MindMap from "./MindMap";
 import CaptureBar from "./CaptureBar";
-import Sidebar, { type View } from "./Sidebar";
+import Sidebar from "./Sidebar";
+import { saveView, type View } from "./views";
 import DetailPanel from "./DetailPanel";
 import FeedView from "./FeedView";
 import CalendarView from "./CalendarView";
@@ -15,9 +16,13 @@ import SettingsDialog from "./SettingsDialog";
 import ContextMenu, { copyText, type MenuItem, type MenuState, type OpenMenu } from "./ContextMenu";
 import { kindMeta, tagColor } from "./kinds";
 
-export default function Workspace({ user }: { user: User }) {
+export default function Workspace({ user, initialView = "map" }: { user: User; initialView?: View }) {
   const { chunks, links, create, update, remove, connect, removeTag } = useChunks();
-  const [view, setView] = useState<View>("map");
+  const [view, setViewState] = useState<View>(initialView);
+  const setView = useCallback((v: View) => {
+    setViewState(v);
+    saveView(v);
+  }, []);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<string | null>(null);
   const [tag, setTag] = useState<string | null>(null);

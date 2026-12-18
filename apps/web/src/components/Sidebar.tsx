@@ -6,9 +6,10 @@ import { CalendarDays, ChevronDown, LayoutGrid, Network, Search, Settings, X } f
 import type { Chunk } from "./useChunks";
 import { KIND_META, KIND_ORDER, formatWhen, relativeTime, tagColor } from "./kinds";
 import { useNow } from "./useNow";
+import type { View } from "./views";
 import type { OpenMenu } from "./ContextMenu";
 
-export type View = "map" | "feed" | "calendar";
+export type { View } from "./views";
 
 type Props = {
   chunks: Chunk[];
