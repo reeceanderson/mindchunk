@@ -13,7 +13,7 @@ import CalendarView from "./CalendarView";
 import SettingsDialog from "./SettingsDialog";
 
 export default function Workspace({ user }: { user: User }) {
-  const { chunks, links, loaded, create, update, remove, connect } = useChunks();
+  const { chunks, links, create, update, remove, connect } = useChunks();
   const [view, setView] = useState<View>("map");
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<string | null>(null);
@@ -129,8 +129,6 @@ export default function Workspace({ user }: { user: User }) {
         )}
       </AnimatePresence>
 
-      {loaded && chunks.length === 0 && <EmptyState />}
-
       <Sidebar
         chunks={chunks}
         view={view}
@@ -165,19 +163,5 @@ export default function Workspace({ user }: { user: User }) {
       <CaptureBar onCapture={onCapture} inputRef={captureRef} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
     </main>
-  );
-}
-
-function EmptyState() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.4, duration: 0.6 }}
-      className="pointer-events-none absolute inset-x-0 top-[58%] z-10 text-center"
-    >
-      <p className="text-lg font-medium text-ink-200">Your mind map starts here</p>
-      <p className="mt-1 text-sm text-ink-400">Type anything below: a thought, a link, a list, or “remind me…”. It sorts itself.</p>
-    </motion.div>
   );
 }
