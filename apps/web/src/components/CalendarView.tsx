@@ -459,59 +459,58 @@ function WeekGrid(p: {
 
   return (
     <>
-      {/* Day headers and the all-day row. */}
-      <div className="grid border-b border-white/[0.06]" style={{ gridTemplateColumns: cols }}>
-        <div />
-        {p.days.map((d) => {
-          const isToday = sameDay(d, today);
-          return (
-            <div key={dayKey(d)} className="flex flex-col items-center justify-center gap-0.5 py-2 text-sm min-[900px]:flex-row min-[900px]:items-baseline min-[900px]:gap-1.5">
-              <span className="text-[11px] uppercase tracking-wider text-ink-400">{weekdayShort(d)}</span>
-              <span
-                className={`grid size-7 place-items-center rounded-full ${
-                  isToday ? "bg-accent font-semibold text-white shadow-[0_0_16px] shadow-accent/60" : "text-ink-200"
-                }`}
-              >
-                {d.getDate()}
-              </span>
-            </div>
-          );
-        })}
-        <div className="self-center pr-2 text-right text-[10px] uppercase tracking-wider text-ink-600">all day</div>
-        {p.days.map((d) => {
-          const k = dayKey(d);
-          const items = (p.byDay.get(k) ?? []).filter((c) => c.all_day);
-          return (
-            <div
-              key={k}
-              data-allday-day={k}
-              onClick={(e) => p.onEmptyAllDay(e, d)}
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (overAllDay !== k) setOverAllDay(k);
-                setGhost(null);
-              }}
-              onDragLeave={() => setOverAllDay((o) => (o === k ? null : o))}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOverAllDay(null);
-                p.onDropAllDay(d);
-              }}
-              className={`flex min-h-9 cursor-pointer flex-col gap-0.5 border-l border-white/[0.05] p-1 transition-colors ${
-                overAllDay === k ? "bg-accent/15" : ""
-              }`}
-            >
-              {items.map((c) => (
-                <Chip key={c.id} chunk={c} selected={c.id === p.selectedId} onSelect={p.onSelect} onDragStart={p.onDragStart} />
-              ))}
-            </div>
-          );
-        })}
-      </div>
-
       <div ref={scroller} className="scroll-thin relative min-h-0 flex-1 overflow-y-auto" onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setGhost(null);
       }}>
+        {/* Day headers and the all-day row. */}
+        <div className="sticky top-0 z-40 grid border-b border-white/[0.06] bg-ink-850" style={{ gridTemplateColumns: cols }}>
+          <div />
+          {p.days.map((d) => {
+            const isToday = sameDay(d, today);
+            return (
+              <div key={dayKey(d)} className="flex flex-col items-center justify-center gap-0.5 py-2 text-sm min-[900px]:flex-row min-[900px]:items-baseline min-[900px]:gap-1.5">
+                <span className="text-[11px] uppercase tracking-wider text-ink-400">{weekdayShort(d)}</span>
+                <span
+                  className={`grid size-7 place-items-center rounded-full ${
+                    isToday ? "bg-accent font-semibold text-white shadow-[0_0_16px] shadow-accent/60" : "text-ink-200"
+                  }`}
+                >
+                  {d.getDate()}
+                </span>
+              </div>
+            );
+          })}
+          <div className="self-center pr-2 text-right text-[10px] uppercase tracking-wider text-ink-600">all day</div>
+          {p.days.map((d) => {
+            const k = dayKey(d);
+            const items = (p.byDay.get(k) ?? []).filter((c) => c.all_day);
+            return (
+              <div
+                key={k}
+                data-allday-day={k}
+                onClick={(e) => p.onEmptyAllDay(e, d)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (overAllDay !== k) setOverAllDay(k);
+                  setGhost(null);
+                }}
+                onDragLeave={() => setOverAllDay((o) => (o === k ? null : o))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setOverAllDay(null);
+                  p.onDropAllDay(d);
+                }}
+                className={`flex min-h-9 cursor-pointer flex-col gap-0.5 border-l border-white/[0.05] p-1 transition-colors ${
+                  overAllDay === k ? "bg-accent/15" : ""
+                }`}
+              >
+                {items.map((c) => (
+                  <Chip key={c.id} chunk={c} selected={c.id === p.selectedId} onSelect={p.onSelect} onDragStart={p.onDragStart} />
+                ))}
+              </div>
+            );
+          })}
+        </div>
         <div className="grid" style={{ height: 24 * HOUR, gridTemplateColumns: cols }}>
           <div className="relative">
             {Array.from({ length: 23 }, (_, i) => (
