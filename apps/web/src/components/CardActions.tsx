@@ -55,16 +55,39 @@ export default function CardActions(p: Props) {
   );
 }
 
+/** Space kept between the card and the window's edges. */
+const MARGIN = 12;
+
 function Popover({ id, x, y, onClose, label, children }: { id: string; x: number; y: number; onClose: () => void; label: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
-  // Keep it on screen once its real size is known.
+  // Keep the whole card on screen: it opens at (x, y), and moves left or up as far as
+  // it must to fit, again whenever it grows (a description arrives, a section opens)
+  // or the window changes size. Taller than the window, it scrolls inside.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos({ left: Math.max(12, Math.min(x, window.innerWidth - r.width - 12)), top: Math.max(12, Math.min(y, window.innerHeight - r.height - 12)) });
+    const fit = () => {
+      const vw = window.visualViewport?.width ?? window.innerWidth;
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      // offset sizes ignore the opening scale animation.
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const left = Math.max(MARGIN, Math.min(x, vw - w - MARGIN));
+      const top = Math.max(MARGIN, Math.min(y, vh - h - MARGIN));
+      setPos((p) => (p.left === left && p.top === top ? p : { left, top }));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    window.addEventListener("resize", fit);
+    window.visualViewport?.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+      window.visualViewport?.removeEventListener("resize", fit);
+    };
   }, [x, y, id]);
 
   useEffect(() => {
@@ -72,11 +95,9 @@ function Popover({ id, x, y, onClose, label, children }: { id: string; x: number
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("pointerdown", away, true);
     window.addEventListener("keydown", key);
-    window.addEventListener("resize", onClose);
     return () => {
       window.removeEventListener("pointerdown", away, true);
       window.removeEventListener("keydown", key);
-      window.removeEventListener("resize", onClose);
     };
   }, [onClose]);
 
@@ -89,8 +110,8 @@ function Popover({ id, x, y, onClose, label, children }: { id: string; x: number
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: "spring", stiffness: 500, damping: 34 }}
-      style={{ left: pos.left, top: pos.top, transformOrigin: "top left" }}
-      className="glass fixed z-50 flex max-h-[calc(100vh-24px)] w-[340px] flex-col overflow-hidden rounded-2xl border border-white/10 !bg-ink-850/[0.97] shadow-2xl shadow-black/50"
+      style={{ left: pos.left, top: pos.top, transformOrigin: "top left", transition: "left 180ms ease-out, top 180ms ease-out" }}
+      className="glass fixed z-50 flex max-h-[calc(100dvh-24px)] w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border border-white/10 !bg-ink-850/[0.97] shadow-2xl shadow-black/50"
     >
       {children}
     </motion.div>
