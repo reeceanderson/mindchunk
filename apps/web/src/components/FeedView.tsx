@@ -178,7 +178,9 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden"
+                      // Room around the cards inside the fold-away clip, so a hovered (lifted) card or a
+                      // highlighted drop target is not cut off at the edges.
+                      className="-m-2 overflow-hidden p-2"
                     >
                       {/* A grid: cards fill each row left to right, rows line up, and the cards in a
                           row share its height. */}

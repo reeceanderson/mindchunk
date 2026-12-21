@@ -21,7 +21,7 @@ function Center() {
 
 export type HubNodeT = Node<{ label: string; count: number }, "hub">;
 export type TagNodeT = Node<{ tag: string; count: number; dim: boolean }, "tag">;
-export type ChunkNodeT = Node<{ chunk: Chunk; dim: boolean; fresh: boolean; selected: boolean }, "chunk">;
+export type ChunkNodeT = Node<{ chunk: Chunk; dim: boolean; fresh: boolean; selected: boolean; carried?: boolean }, "chunk">;
 
 export const HubNode = memo(function HubNode({ data }: NodeProps<HubNodeT>) {
   return (
@@ -60,7 +60,7 @@ export const TagNode = memo(function TagNode({ data }: NodeProps<TagNodeT>) {
 });
 
 export const ChunkNode = memo(function ChunkNode({ data }: NodeProps<ChunkNodeT>) {
-  const { chunk, dim, fresh, selected } = data;
+  const { chunk, dim, fresh, selected, carried } = data;
   const meta = kindMeta(chunk.kind);
   const Icon = meta.icon;
   const now = useNow();
@@ -87,7 +87,7 @@ export const ChunkNode = memo(function ChunkNode({ data }: NodeProps<ChunkNodeT>
       )}
       <div
         className={`relative overflow-hidden rounded-2xl border bg-ink-850/95 px-3.5 py-3 shadow-xl shadow-black/30 transition-[border-color,box-shadow] duration-300 ${
-          selected ? "border-white/30 ring-4 ring-white/5" : "border-white/[0.07] hover:border-white/15"
+          selected ? "border-white/30 ring-4 ring-white/5" : carried ? "border-accent/50 ring-4 ring-accent/10" : "border-white/[0.07] hover:border-white/15"
         }`}
       >
         <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: meta.color, opacity: processing ? 0.3 : 0.9 }} />

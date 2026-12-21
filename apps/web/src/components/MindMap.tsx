@@ -77,7 +77,9 @@ function MapInner(props: Props) {
     };
   }, []);
   const dragging = useRef(false);
-  const dragStart = useRef<{ tag: string; x: number; y: number; members: Map<string, Placed> } | null>(null);
+  // A topic being dragged: where it started, and where each of its cards started.
+  // Cards you placed by hand (pinned) are listed too, so they come along and get saved.
+  const dragStart = useRef<{ tag: string; x: number; y: number; members: Map<string, Placed>; pinned: Set<string> } | null>(null);
 
   const layout = useMemo(() => layoutMap(chunks, tagOverrides), [chunks, tagOverrides]);
 
@@ -202,16 +204,23 @@ function MapInner(props: Props) {
       if (node.type === "tag") {
         const tag = node.id.slice(4);
         const members = new Map<string, Placed>();
+        const pinned = new Set<string>();
         for (const c of chunks) {
-          if (primaryTagOf(c) === tag && c.pos_x == null) members.set(c.id, layout.chunkPos.get(c.id)!);
+          if (primaryTagOf(c) !== tag) continue;
+          const p = layout.chunkPos.get(c.id);
+          if (!p) continue;
+          members.set(c.id, p);
+          if (c.pos_x != null) pinned.add(c.id);
         }
-        dragStart.current = { tag, x: node.position.x, y: node.position.y, members };
+        dragStart.current = { tag, x: node.position.x, y: node.position.y, members, pinned };
+        // Show which cards are coming along.
+        setNodes((ns) => ns.map((n) => (members.has(n.id) ? { ...n, data: { ...n.data, carried: true } } : n)));
       }
     },
-    [chunks, layout],
+    [chunks, layout, setNodes],
   );
 
-  // Dragging a tag carries its (unpinned) chunks along with it.
+  // Dragging a topic carries all its cards along, each keeping its place relative to it.
   const onNodeDrag = useCallback(
     (_: unknown, node: Node) => {
       const s = dragStart.current;
@@ -231,16 +240,28 @@ function MapInner(props: Props) {
   const onNodeDragStop = useCallback(
     (_: unknown, node: Node) => {
       dragging.current = false;
+      const s = dragStart.current;
       dragStart.current = null;
-      if (node.type === "tag") {
+      if (node.type === "tag" && s) {
         const tag = node.id.slice(4);
+        const dx = node.position.x - s.x;
+        const dy = node.position.y - s.y;
+        setNodes((ns) => ns.map((n) => (s.members.has(n.id) ? { ...n, data: { ...n.data, carried: false } } : n)));
+        // Cards laid out automatically follow the topic's new position by themselves;
+        // the ones you placed by hand are saved at their moved spot.
+        if (dx || dy) {
+          for (const id of s.pinned) {
+            const p = s.members.get(id)!;
+            onMoveChunk(id, { x: p.x + dx, y: p.y + dy });
+          }
+        }
         setTagOverrides({ ...tagOverrides, [tag]: node.position });
         api("/api/tags/positions", { method: "PUT", body: JSON.stringify({ tag, ...node.position }) }).catch(() => {});
       } else if (node.type === "chunk") {
         onMoveChunk(node.id, node.position);
       }
     },
-    [tagOverrides, onMoveChunk],
+    [tagOverrides, onMoveChunk, setNodes],
   );
 
   return (
