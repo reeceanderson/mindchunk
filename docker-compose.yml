@@ -1,10 +1,19 @@
 # Runs Mindchunk on a home server:  cp apps/web/.env.example .env  →  edit  →  docker compose up -d
 # With the HTTPS proxy too:          docker compose --profile proxy up -d   (see deploy/nginx.conf)
+# Updating: Settings → Version → Update, or by hand: docker compose pull web && docker compose up -d web
 services:
   web:
+    # The image CI builds on every push to main. To roll back, set
+    # MINDCHUNK_IMAGE=ghcr.io/reeceanderson/mindchunk:sha-<commit> in .env.
+    image: ${MINDCHUNK_IMAGE:-ghcr.io/reeceanderson/mindchunk:latest}
+    # Fallback: `docker compose up -d --build` builds this checkout instead (also used
+    # when the image can't be pulled, e.g. before `docker login ghcr.io`).
     build: ./apps/web
     restart: unless-stopped
     env_file: .env
+    environment:
+      # The updater below. Buttons only show up once UPDATER_TOKEN is set in .env.
+      UPDATER_URL: ${UPDATER_URL:-http://updater:8080}
     ports:
       # Plain http for the LAN. With the nginx proxy in front, you can change this to
       # "127.0.0.1:3000:3000" so the app is only reachable through HTTPS.
@@ -15,6 +24,32 @@ services:
     # LLM_BASE_URL=http://host.docker.internal:<port>/v1
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  # Pulls a new web image and restarts the web container when asked (Settings → Version),
+  # or by itself inside a time window with AUTO_UPDATE=true. It's the only service with the
+  # Docker socket, so it publishes no port and answers only requests carrying UPDATER_TOKEN.
+  # It does nothing until UPDATER_TOKEN is set. Don't want it? Delete this block.
+  updater:
+    build: ./apps/updater
+    restart: unless-stopped
+    # Only what it needs from .env, so the app's other secrets stay out of this container.
+    environment:
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      AUTO_UPDATE: ${AUTO_UPDATE:-false}
+      AUTO_UPDATE_HOURS: ${AUTO_UPDATE_HOURS:-3-5}
+      AUTO_UPDATE_EVERY_MINUTES: ${AUTO_UPDATE_EVERY_MINUTES:-30}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # This folder, read-only, so it can run `docker compose` against this same project.
+      - .:/project:ro
+      # The host's `docker login ghcr.io`, read-only. Log in before the first `up`.
+      - type: bind
+        source: ${DOCKER_CONFIG_DIR:-${HOME}/.docker}
+        target: /host-docker
+        read_only: true
+        bind:
+          create_host_path: false
 
   # Optional: nginx serving HTTPS in front of the app.
   # Start with `docker compose --profile proxy up -d`.

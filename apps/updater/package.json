@@ -1,0 +1,9 @@
+{
+  "name": "mindchunk-updater",
+  "private": true,
+  "description": "Sidecar that pulls the web image and recreates the web container on request",
+  "scripts": {
+    "start": "node main.js",
+    "test": "node --test"
+  }
+}
