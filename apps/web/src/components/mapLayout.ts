@@ -13,11 +13,66 @@ export type MapLayout = {
 
 export const primaryTagOf = (c: Chunk) => c.tags[0] ?? INBOX;
 
+/** Roughly a map card's height, and the room kept between cards. */
+const CHUNK_H = 88;
+const GAP = 22;
+/** Cards don't sit on the side of a topic that faces the hub, so the line to it stays clear. */
+const HUB_GAP = (70 * Math.PI) / 180;
+/** Most cards on one ring: the first ring holds up to 8, each ring after it 6 more. */
+const ringCapacity = (k: number) => 8 + 6 * k;
+
+type Ring = { rx: number; ry: number; count: number };
+
+/** Where card `j` of a ring's cards sits on its oval, leaving the arc toward the hub open. */
+function onRing(ring: Ring, j: number, toHub: number): Placed {
+  const span = 2 * Math.PI - HUB_GAP;
+  // Evenly spread with half a step of margin at each end: one card sits opposite the hub.
+  const a = toHub + HUB_GAP / 2 + (span * (j + 0.5)) / ring.count;
+  return { x: Math.cos(a) * ring.rx, y: Math.sin(a) * ring.ry };
+}
+
+const apart = (p: Placed, q: Placed) => Math.abs(p.x - q.x) >= CHUNK_W + GAP || Math.abs(p.y - q.y) >= CHUNK_H + GAP;
+/** Clear of the topic's own label, which sits at the middle of its rings (about 150 by 40). */
+const offLabel = (p: Placed) => Math.abs(p.x) >= CHUNK_W / 2 + 75 + GAP || Math.abs(p.y) >= CHUNK_H / 2 + 20 + GAP;
+
+/**
+ * The rings for a topic with `count` cards: each the smallest oval (wider than tall, like
+ * the cards) on which its cards don't touch each other, the topic in the middle, or the
+ * ring inside it.
+ */
+function ringsFor(count: number, toHub: number): Ring[] {
+  const rings: Ring[] = [];
+  const placed: Placed[] = [];
+  let left = count;
+  // The topic's own label sits in the middle.
+  let rx = CHUNK_W / 2 + 90;
+  let ry = CHUNK_H / 2 + 40;
+  for (let k = 0; left > 0; k++) {
+    const n = Math.min(left, ringCapacity(k));
+    for (;;) {
+      const ring = { rx, ry, count: n };
+      const pts = Array.from({ length: n }, (_, j) => onRing(ring, j, toHub));
+      const ok = pts.every((p, i) => offLabel(p) && pts.slice(i + 1).every((q) => apart(p, q)) && placed.every((q) => apart(p, q)));
+      if (ok) {
+        rings.push(ring);
+        placed.push(...pts);
+        break;
+      }
+      rx += 12;
+      ry += 12 * (CHUNK_H / CHUNK_W) * 1.6;
+    }
+    left -= n;
+    rx += CHUNK_W + GAP;
+    ry += CHUNK_H + GAP;
+  }
+  return rings;
+}
+
 /**
  * Radial layout: you in the middle, each tag on a ring around you, and each tag's
- * chunks in a three-wide column running outward from it. Deterministic, so the
- * map doesn't jump around between refreshes. Anything the user dragged keeps its
- * saved position (chunks on the server, tags in localStorage).
+ * cards in an oval ring (or a few, for big topics) around it, open on the side facing
+ * you. Deterministic, so the map doesn't jump around between refreshes. Anything the
+ * user dragged keeps its saved position (cards and topics are both saved on the server).
  */
 export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>): MapLayout {
   const groups = new Map<string, Chunk[]>();
@@ -30,18 +85,23 @@ export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>)
   // Biggest clusters first, so they get the prime spots around the hub.
   const order = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
 
-  // Each tag's chunks stack outward along its spoke, one to three cards wide.
-  // A tag gets a slice of the circle in proportion to how wide its stack is.
-  const colsOf = (count: number) => (count > 8 ? 3 : count > 3 ? 2 : 1);
-  const widths = order.map(([, list]) => colsOf(list.length) * 150 + 90);
+  // Each topic's rings take up room around the hub in proportion to their size. The
+  // rings are sized for a topic facing straight out; a rough fit is fine here.
+  const outer = order.map(([, list]) => {
+    const rings = ringsFor(list.length, Math.PI);
+    const last = rings[rings.length - 1];
+    return { rx: last.rx + CHUNK_W / 2, ry: last.ry + CHUNK_H / 2 };
+  });
+  const widths = outer.map((o) => 2 * Math.max(o.rx, o.ry * 1.6) + 60);
   const total = widths.reduce((a, b) => a + b, 0);
-  const radius = Math.max(260, total / (2 * Math.PI));
+  const deepest = Math.max(0, ...outer.map((o) => Math.max(o.rx, o.ry)));
+  const radius = Math.max(260, total / (2 * Math.PI), deepest + 120);
 
   const tags: MapLayout["tags"] = [];
   const chunkPos = new Map<string, Placed>();
   const primaryTag = new Map<string, string>();
 
-  let cursor = -Math.PI / 2 - (widths[0] ?? 0) / total * Math.PI;
+  let cursor = -Math.PI / 2 - ((widths[0] ?? 0) / total) * Math.PI;
   order.forEach(([tag, list], i) => {
     const share = (widths[i] / total) * Math.PI * 2;
     const angle = cursor + share / 2;
@@ -50,29 +110,25 @@ export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>)
     const pos = tagOverrides[tag] ?? base;
     tags.push({ tag, count: list.length, pos, angle });
 
-    const dir = { x: Math.cos(angle), y: Math.sin(angle) };
-    const perp = { x: -dir.y, y: dir.x };
-    const cols = colsOf(list.length);
-    // Cards are wide and short, so how far apart they must sit depends on the spoke's direction.
-    const along = Math.abs(dir.x) * (CHUNK_W + 20) + Math.abs(dir.y) * 92;
-    const across = Math.abs(perp.x) * (CHUNK_W + 20) + Math.abs(perp.y) * 92;
+    // The open side of the ring faces the hub, wherever the topic has been moved to.
+    const toHub = Math.atan2(-pos.y, -pos.x);
+    const rings = ringsFor(list.length, toHub);
 
-    // Oldest nearest the tag, newest at the outer edge: the map grows outward over time.
+    // Oldest first, on the innermost ring: the map grows outward over time.
     const sorted = [...list].sort((a, b) => a.created_at.localeCompare(b.created_at));
-    sorted.forEach((c, j) => {
-      primaryTag.set(c.id, tag);
-      if (c.pos_x != null && c.pos_y != null) {
-        chunkPos.set(c.id, { x: c.pos_x, y: c.pos_y });
-        return;
+    let j = 0;
+    for (const ring of rings) {
+      for (let r = 0; r < ring.count; r++, j++) {
+        const c = sorted[j];
+        primaryTag.set(c.id, tag);
+        if (c.pos_x != null && c.pos_y != null) {
+          chunkPos.set(c.id, { x: c.pos_x, y: c.pos_y });
+          continue;
+        }
+        const p = onRing(ring, r, toHub);
+        chunkPos.set(c.id, { x: pos.x + p.x, y: pos.y + p.y });
       }
-      const row = Math.floor(j / cols);
-      const col = (j % cols) - (cols - 1) / 2;
-      const dist = 70 + along * (row + 0.75);
-      chunkPos.set(c.id, {
-        x: pos.x + dir.x * dist + perp.x * col * across,
-        y: pos.y + dir.y * dist + perp.y * col * across,
-      });
-    });
+    }
   });
 
   return { tags, chunkPos, primaryTag };
