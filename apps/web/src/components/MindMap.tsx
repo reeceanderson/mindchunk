@@ -244,9 +244,21 @@ function MapInner(props: Props) {
       dragStart.current = null;
       if (node.type === "tag" && s) {
         const tag = node.id.slice(4);
-        const dx = node.position.x - s.x;
-        const dy = node.position.y - s.y;
-        setNodes((ns) => ns.map((n) => (s.members.has(n.id) ? { ...n, data: { ...n.data, carried: false } } : n)));
+        // The topic and its cards land as one block: if any of them would cover another
+        // card or topic, the whole group slides to the nearest spot where none do.
+        const all = flow.getNodes();
+        const group = all.filter((n) => n.id === node.id || s.members.has(n.id));
+        const off = freeOffset(group.map(boxOf), all.filter((n) => n.id !== node.id && !s.members.has(n.id)).map(boxOf));
+        const pos = { x: node.position.x + off.x, y: node.position.y + off.y };
+        const dx = pos.x - s.x;
+        const dy = pos.y - s.y;
+        setNodes((ns) =>
+          ns.map((n) => {
+            if (n.id === node.id) return { ...n, position: pos };
+            const p = s.members.get(n.id);
+            return p ? { ...n, position: { x: p.x + dx, y: p.y + dy }, data: { ...n.data, carried: false } } : n;
+          }),
+        );
         // Cards laid out automatically follow the topic's new position by themselves;
         // the ones you placed by hand are saved at their moved spot.
         if (dx || dy) {
@@ -255,13 +267,21 @@ function MapInner(props: Props) {
             onMoveChunk(id, { x: p.x + dx, y: p.y + dy });
           }
         }
-        setTagOverrides({ ...tagOverrides, [tag]: node.position });
-        api("/api/tags/positions", { method: "PUT", body: JSON.stringify({ tag, ...node.position }) }).catch(() => {});
+        setTagOverrides({ ...tagOverrides, [tag]: pos });
+        api("/api/tags/positions", { method: "PUT", body: JSON.stringify({ tag, ...pos }) }).catch(() => {});
       } else if (node.type === "chunk") {
-        onMoveChunk(node.id, node.position);
+        // Never leave a card on top of (or tucked under) another one: slide it to the
+        // nearest free spot.
+        const all = flow.getNodes();
+        const off = freeOffset([boxOf(node)], all.filter((n) => n.id !== node.id).map(boxOf));
+        const spot = { x: node.position.x + off.x, y: node.position.y + off.y };
+        if (spot.x !== node.position.x || spot.y !== node.position.y) {
+          setNodes((ns) => ns.map((n) => (n.id === node.id ? { ...n, position: spot } : n)));
+        }
+        onMoveChunk(node.id, spot);
       }
     },
-    [tagOverrides, onMoveChunk, setNodes],
+    [tagOverrides, onMoveChunk, setNodes, flow],
   );
 
   return (
@@ -290,6 +310,35 @@ function MapInner(props: Props) {
       <Controls showInteractive={false} position="bottom-right" className="!mb-28 !mr-4 overflow-hidden rounded-xl border border-ink-700 max-md:!mb-52 max-md:!mr-3" />
     </ReactFlow>
   );
+}
+
+/** Space kept between a dropped card and its neighbours. */
+const GAP = 12;
+
+// Node positions are their centres (the map uses nodeOrigin [0.5, 0.5]).
+type Box = { cx: number; cy: number; w: number; h: number };
+const boxOf = (n: Node): Box => ({ cx: n.position.x, cy: n.position.y, w: n.measured?.width ?? n.width ?? 220, h: n.measured?.height ?? n.height ?? 80 });
+const overlaps = (a: Box, b: Box) => Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 + GAP && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 + GAP;
+
+/**
+ * How far to shift a dropped card (or a topic with its cards) so none of its boxes cover
+ * any other card, topic or the hub: the smallest shift, searching outward in rings and
+ * trying straight up and down first. Dropped somewhere clear, it stays put.
+ */
+function freeOffset(moving: Box[], others: Box[]): Placed {
+  const clear = (dx: number, dy: number) => !moving.some((m) => others.some((o) => overlaps({ ...m, cx: m.cx + dx, cy: m.cy + dy }, o)));
+  if (clear(0, 0)) return { x: 0, y: 0 };
+  const STEP = 16;
+  for (let r = STEP; r <= 2000; r += STEP) {
+    const count = Math.max(8, Math.ceil((2 * Math.PI * r) / STEP));
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * 2 * Math.PI + Math.PI / 2;
+      const x = Math.round(Math.cos(a) * r);
+      const y = Math.round(Math.sin(a) * r);
+      if (clear(x, y)) return { x, y };
+    }
+  }
+  return { x: 0, y: 0 };
 }
 
 export default function MindMap(props: Props) {
