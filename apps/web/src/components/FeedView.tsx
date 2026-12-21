@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Loader2, MoreHorizontal } from "lucide-react";
 import type { Chunk } from "./useChunks";
@@ -29,7 +29,57 @@ type Naming = { a: string; b: string; x: number; y: number; value: string };
  * that reflows smoothly; cards with no group sit loose below. Cards can be dragged into
  * a group, out of one (onto the loose cards), or onto a loose card to start a new group.
  */
+const COLUMN_QUERIES: [string, number][] = [
+  ["(min-width: 96rem)", 4],
+  ["(min-width: 80rem)", 3],
+  ["(min-width: 40rem)", 2],
+];
+
+function subscribeColumns(cb: () => void) {
+  const mqs = COLUMN_QUERIES.map(([q]) => window.matchMedia(q));
+  mqs.forEach((m) => m.addEventListener("change", cb));
+  return () => mqs.forEach((m) => m.removeEventListener("change", cb));
+}
+
+/** Roughly how tall a card will be, from what it shows: title lines, checklist, chips. */
+function cardHeight(c: Chunk) {
+  const title = (c.title ?? c.raw).length;
+  const items = Math.min(c.items.length, 6);
+  return (
+    76 +
+    22 * Math.max(1, Math.ceil(title / 36)) +
+    (items ? 8 + 28 * items + (c.items.length > 6 ? 20 : 0) : 0) +
+    (c.due_at || c.url || c.tags.length ? 32 : 0)
+  );
+}
+
+/**
+ * Which column each card goes in: in order, each into the shortest column so far
+ * (the leftmost on a tie). Cards of the same height fill row by row: 1 2 3 / 4 5 6.
+ */
+function placeInColumns(chunks: Chunk[], columns: number) {
+  const heights = new Array<number>(columns).fill(0);
+  const out = new Map<string, number>();
+  for (const c of chunks) {
+    let col = 0;
+    for (let k = 1; k < columns; k++) if (heights[k] < heights[col] - 1) col = k;
+    out.set(c.id, col);
+    heights[col] += cardHeight(c);
+  }
+  return out;
+}
+
+/** How many card columns fit: 1 on phones, up to 4 on wide screens. */
+function useColumns() {
+  return useSyncExternalStore(
+    subscribeColumns,
+    () => COLUMN_QUERIES.find(([q]) => window.matchMedia(q).matches)?.[1] ?? 1,
+    () => 3,
+  );
+}
+
 export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRetag, onToast, onItems }: Props) {
+  const columns = useColumns();
   const groups = useMemo(() => groupByTag(chunks), [chunks]);
   const groupTags = useMemo(() => new Set(groups.flatMap((g) => (g.tag ? [g.tag] : []))), [groups]);
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks]);
@@ -115,6 +165,7 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
           {groups.map((g) => {
             // Cards with no group sit loose under the groups, with no header to fold them away.
             const open = !g.tag || !folded.has(g.key);
+            const columnOf = placeInColumns(g.chunks, columns);
             const zone = g.tag ? `g:${g.tag}` : "loose";
             // A tagged group takes cards from anywhere else; the loose group takes cards out of a group.
             const accepts = !!dragged && (g.tag ? groupOf(dragged) !== g.tag : groupOf(dragged) !== null);
@@ -180,49 +231,56 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
                       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4">
-                        <AnimatePresence initial={false}>
-                          {g.chunks.map((c, i) => {
-                            // Dropping onto a loose card starts a new group with it.
-                            const pairable = !g.tag && !!dragged && dragged.id !== c.id;
-                            return (
-                              <div
-                                key={c.id}
-                                draggable
-                                onDragStart={(e) => {
-                                  e.dataTransfer.effectAllowed = "move";
-                                  e.dataTransfer.setData("text/plain", c.title ?? c.raw);
-                                  setDragId(c.id);
-                                }}
-                                onDragEnd={endDrag}
-                                onDragOver={pairable ? target(`c:${c.id}`, true) : undefined}
-                                onDrop={
-                                  pairable
-                                    ? (e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        if (dragged) {
-                                          setNaming({ a: dragged.id, b: c.id, x: e.clientX, y: e.clientY, value: suggestTag(dragged, c) });
-                                        }
-                                        endDrag();
-                                      }
-                                    : undefined
-                                }
-                                className={`mb-4 break-inside-avoid rounded-2xl max-md:mb-2.5 transition duration-200 ${dragId === c.id ? "opacity-40" : ""} ${
-                                  over === `c:${c.id}` ? "scale-[1.02] ring-2 ring-white/40" : ""
-                                }`}
-                              >
-                                <Card
-                                  chunk={c}
-                                  index={i}
-                                  selected={c.id === selectedId}
-                                  onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
-                                  onToggleItem={(i) => onItems(c.id, c.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
-                                />
-                              </div>
-                            );
-                          })}
-                        </AnimatePresence>
+                      {/* Cards go across the columns in order, each into the shortest column, so
+                          they read left to right in rows while the columns stay even. */}
+                      <div className="flex items-start gap-4">
+                        {Array.from({ length: columns }, (_, col) => (
+                          <div key={col} className="flex min-w-0 flex-1 flex-col">
+                            <AnimatePresence initial={false}>
+                              {g.chunks.map((c, i) => {
+                                if (columnOf.get(c.id) !== col) return null;
+                                // Dropping onto a loose card starts a new group with it.
+                                const pairable = !g.tag && !!dragged && dragged.id !== c.id;
+                                return (
+                                  <div
+                                    key={c.id}
+                                    draggable
+                                    onDragStart={(e) => {
+                                      e.dataTransfer.effectAllowed = "move";
+                                      e.dataTransfer.setData("text/plain", c.title ?? c.raw);
+                                      setDragId(c.id);
+                                    }}
+                                    onDragEnd={endDrag}
+                                    onDragOver={pairable ? target(`c:${c.id}`, true) : undefined}
+                                    onDrop={
+                                      pairable
+                                        ? (e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            if (dragged) {
+                                              setNaming({ a: dragged.id, b: c.id, x: e.clientX, y: e.clientY, value: suggestTag(dragged, c) });
+                                            }
+                                            endDrag();
+                                          }
+                                        : undefined
+                                    }
+                                    className={`mb-4 rounded-2xl max-md:mb-2.5 transition duration-200 ${dragId === c.id ? "opacity-40" : ""} ${
+                                      over === `c:${c.id}` ? "scale-[1.02] ring-2 ring-white/40" : ""
+                                    }`}
+                                  >
+                                    <Card
+                                      chunk={c}
+                                      index={i}
+                                      selected={c.id === selectedId}
+                                      onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
+                                      onToggleItem={(i) => onItems(c.id, c.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </AnimatePresence>
+                          </div>
+                        ))}
                       </div>
                     </motion.div>
                   )}
