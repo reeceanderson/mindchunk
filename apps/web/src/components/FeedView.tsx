@@ -397,15 +397,21 @@ const MAX_TITLE = 1.6;
  * Grows a card's content (text, pictures, subtasks, all of it) to use the empty space left
  * when a taller neighbour stretches the row: the largest zoom that still fits the height
  * the row already has. The tallest card in a row always stays as it is, so this never
- * makes a row taller.
+ * makes a row taller. Only cards with nothing but a title (and tags or a time) grow: one
+ * with pictures, a link, a checklist or subtasks keeps its normal size.
  */
-function useFill(key: unknown) {
+function useFill(key: unknown, on: boolean) {
   const card = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = card.current;
     const inner = content.current;
     if (!el || !inner) return;
+    if (!on) {
+      inner.style.zoom = "";
+      inner.style.removeProperty("--title");
+      return;
+    }
     const fit = () => {
       // Measure the content at its own height, not stretched to the card's.
       inner.style.flex = "none";
@@ -453,7 +459,7 @@ function useFill(key: unknown) {
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [key]);
+  }, [key, on]);
   return [card, content] as const;
 }
 
@@ -480,7 +486,7 @@ function Card({
 }) {
   const meta = kindMeta(chunk.kind);
   const processing = chunk.status === "processing";
-  const [cardRef, contentRef] = useFill(`${chunk.title}|${chunk.raw}|${chunk.url}|${chunk.due_at}|${chunk.items.length}|${chunk.images.length}|${subtasks.map((s) => s.id + s.done).join()}`);
+  const [cardRef, contentRef] = useFill(`${chunk.title}|${chunk.raw}|${chunk.url}|${chunk.due_at}|${chunk.items.length}|${chunk.images.length}|${subtasks.map((s) => s.id + s.done).join()}`, !chunk.images.length && !chunk.url && !chunk.items.length && !subtasks.length);
   return (
     <motion.div
       ref={cardRef}
@@ -520,7 +526,7 @@ function Card({
             <MoreHorizontal className="size-4" />
           </button>
         </div>
-        <div style={{ fontSize: "calc(var(--title, 1) * 1rem)" }} className={`font-medium leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
+        <div style={{ fontSize: "calc(var(--title, 1) * 1rem)" }} className={`font-medium leading-snug text-ink-100 [overflow-wrap:anywhere] ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
         {chunk.images.length > 0 && (
           <div className="mt-2.5">
             <CardPictures images={chunk.images} />
