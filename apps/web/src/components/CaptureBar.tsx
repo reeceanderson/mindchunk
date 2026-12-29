@@ -7,6 +7,7 @@ import { findWhen } from "@/lib/dates";
 import { firstUrlClient } from "./text";
 import { formatWhen } from "./kinds";
 import { useNow } from "./useNow";
+import { Magnetic } from "./fx";
 import { imageFiles, uploadImage } from "./images";
 
 /** A picture being attached: shown at once from the file, sent once it has uploaded. */
@@ -214,7 +215,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
             setDragging(false);
             addFiles(imageFiles(e.dataTransfer.files));
           }}
-          className={`glass group relative flex items-end gap-2 rounded-[22px] p-2 pl-2 max-md:rounded-[26px] max-md:bg-ink-800! shadow-2xl ${dragging ? "ring-2 ring-accent/70" : ""} shadow-black/50 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(139,123,255,0.12),0_25px_50px_-12px_rgba(0,0,0,0.6)]`}
+          className={`glass-strong group relative flex items-end gap-2 rounded-[24px] p-2 pl-2 max-md:rounded-[26px] max-md:bg-ink-800! shadow-2xl ${dragging ? "ring-2 ring-accent/70" : ""} shadow-black/50 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(139,123,255,0.12),0_25px_50px_-12px_rgba(0,0,0,0.6)]`}
         >
           <input
             ref={fileRef}
@@ -276,15 +277,18 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
               </div>
             )}
           </div>
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={submit}
-            disabled={(!text.trim() && !ready.length) || busy || uploading}
-            className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent max-md:size-11 max-md:rounded-full text-white transition enabled:hover:brightness-110 disabled:bg-ink-700 disabled:text-ink-400"
-            aria-label="Save"
-          >
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
-          </motion.button>
+          {/* The send button leans toward the pointer as it nears (Fitts's law: a bigger effective target). */}
+          <Magnetic strength={0.3} range={36} className="shrink-0">
+            <motion.button
+              whileTap={{ scale: 0.88 }}
+              onClick={submit}
+              disabled={(!text.trim() && !ready.length) || busy || uploading}
+              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-[#a397ff] to-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_-8px_rgba(139,123,255,0.9)] transition enabled:hover:brightness-110 disabled:from-ink-700 disabled:to-ink-700 disabled:text-ink-400 disabled:shadow-none max-md:rounded-full"
+              aria-label="Save"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-[18px]" />}
+            </motion.button>
+          </Magnetic>
         </motion.div>
       </div>
     </div>

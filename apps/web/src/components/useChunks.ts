@@ -78,16 +78,41 @@ export function useChunks() {
 
   const create = useCallback(
     async (text: string, schedule?: Schedule, images: string[] = [], parentId?: string) => {
-      const { chunk } = await api<{ chunk: Chunk }>("/api/chunks", {
-        method: "POST",
-        body: JSON.stringify({ text, source: "web", ...schedule, ...(images.length ? { images } : {}), ...(parentId ? { parent_id: parentId } : {}) }),
-      });
-      setChunks((cs) => [chunk, ...cs]);
+      // A card shows at once while the server saves it (well inside the 400 ms people notice).
+      const temp = `temp-${Date.now()}`;
+      const now = new Date().toISOString();
+      setChunks((cs) => [
+        {
+          id: temp, raw: text, title: null, summary: null, description: null, kind: "note", tags: [], items: [],
+          due_at: schedule?.due_at ?? null, ends_at: null, all_day: false, repeat: null, repeat_from: null, remind_status: null,
+          sorted_by: null, url: null, link_title: null, link_image: null, images, parent_id: parentId ?? null, rank: null,
+          source: "web", status: "processing", done: false, done_at: null, pos_x: null, pos_y: null, created_at: now, updated_at: now,
+        } as unknown as Chunk,
+        ...cs,
+      ]);
+      let chunk: Chunk;
+      try {
+        ({ chunk } = await api<{ chunk: Chunk }>("/api/chunks", {
+          method: "POST",
+          body: JSON.stringify({ text, source: "web", ...schedule, ...(images.length ? { images } : {}), ...(parentId ? { parent_id: parentId } : {}) }),
+        }));
+      } catch (e) {
+        setChunks((cs) => cs.filter((c) => c.id !== temp));
+        throw e;
+      }
+      setChunks((cs) => [chunk, ...cs.filter((c) => c.id !== temp)]);
       kick();
       return chunk;
     },
     [kick],
   );
+
+  /** Saves the order you dragged cards into (a group's cards, most important first). */
+  const reorder = useCallback(async (ids: string[]) => {
+    const at = new Map(ids.map((id, i) => [id, i]));
+    setChunks((cs) => cs.map((c) => (at.has(c.id) ? { ...c, rank: at.get(c.id)! } : c)));
+    await api("/api/chunks/order", { method: "PUT", body: JSON.stringify({ ids }) });
+  }, []);
 
   const update = useCallback(async (id: string, patch: Partial<Chunk> & { resort?: boolean }) => {
     setChunks((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch, ...(patch.resort ? { status: "processing" as const } : {}) } : c)));
@@ -128,7 +153,7 @@ export function useChunks() {
     return removed;
   }, []);
 
-  return { chunks, links, loaded, error, refresh, create, update, describe, remove, connect, removeTag };
+  return { chunks, links, loaded, error, refresh, create, update, reorder, describe, remove, connect, removeTag };
 }
 
 export { api };

@@ -29,6 +29,8 @@ export type Chunk = {
   images: string[];
   /** The card this one is a subtask of. */
   parent_id: string | null;
+  /** Where you dragged it in the feed: lower comes first. Null until you reorder its group. */
+  rank: number | null;
   source: string;
   status: "processing" | "ready" | "failed";
   done: boolean;
@@ -40,9 +42,16 @@ export type Chunk = {
   done_at: string | null;
 };
 
+/** Saves the order you dragged cards into: the first id gets the lowest rank. */
+export async function setOrder(userId: string, ids: string[]) {
+  for (let i = 0; i < ids.length; i++) {
+    await query(`update chunks set rank = $3 where user_id = $1 and id = $2`, [userId, ids[i], i]);
+  }
+}
+
 export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
 
-const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, repeat, repeat_from, remind_status, sorted_by, url, link_title, link_image, images, parent_id,
+const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, repeat, repeat_from, remind_status, sorted_by, url, link_title, link_image, images, parent_id, rank,
   source, status, done, done_at, pos_x, pos_y, created_at, updated_at`;
 
 function normalize(row: Record<string, unknown>): Chunk {

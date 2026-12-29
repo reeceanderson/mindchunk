@@ -50,7 +50,7 @@ function fitOptions() {
   }
   const wide = typeof window !== "undefined" && window.innerWidth >= 1024;
   return {
-    padding: { top: "48px", right: "48px", bottom: "140px", left: wide ? "310px" : "32px" },
+    padding: { top: "100px", right: "48px", bottom: "140px", left: wide ? "48px" : "32px" },
     duration: 800,
     maxZoom: 1,
   } as const;
@@ -200,10 +200,10 @@ function MapInner(props: Props) {
     if (!focus) return;
     const pos = layout.chunkPos.get(focus.id);
     if (!pos) return;
-    // Centre it in the space between the sidebar (left) and the detail panel (right).
+    // Centre it in the space left of the detail panel (right), below the top bar.
     const zoom = Math.max(flow.getZoom(), 0.85);
     const wide = window.innerWidth >= 1024;
-    const shift = wide ? (380 - 290) / 2 : 0;
+    const shift = wide ? 380 / 2 : 0;
     flow.setCenter(pos.x + shift / zoom, pos.y, { zoom, duration: 700 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce]);

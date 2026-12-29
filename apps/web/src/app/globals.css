@@ -57,16 +57,80 @@ html, body {
 /* Faint grain + vignette behind everything. */
 .app-backdrop {
   background:
-    radial-gradient(1200px 700px at 50% 45%, #1a1840 0%, transparent 60%),
-    radial-gradient(900px 600px at 85% 110%, #0f2a3a 0%, transparent 60%),
+    radial-gradient(1200px 700px at 50% 45%, #15133a 0%, transparent 60%),
+    radial-gradient(900px 600px at 85% 110%, #0c2332 0%, transparent 60%),
     var(--color-ink-950);
 }
+/* Fine grain over the colour, so the glass reads as a material and the gradients don't band. */
+.grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
 
+/* Glass with depth: a translucent pane over the ambient colour, a bright top edge where
+   light catches it, and a soft shadow underneath. */
 .glass {
-  background: color-mix(in oklab, var(--color-ink-850) 92%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid color-mix(in oklab, white 7%, transparent);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)), color-mix(in oklab, var(--color-ink-850) 72%, transparent);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 20px 50px -24px rgba(0, 0, 0, 0.6);
+}
+/* The top bar and menus: more blur, a brighter rim. */
+.glass-strong {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)), color-mix(in oklab, var(--color-ink-900) 60%, transparent);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+}
+/* Menus and popovers: still glass at the rim, but dense enough that the cards behind
+   don't compete with what's written on them. */
+.glass-menu {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015)), color-mix(in oklab, var(--color-ink-900) 90%, transparent);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 30px 70px -20px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+/* A feed card: a pane of glass that lifts on hover. */
+.glass-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015) 40%), color-mix(in oklab, var(--color-ink-850) 66%, transparent);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 30px -18px rgba(0, 0, 0, 0.65);
+  transition: box-shadow 300ms ease, border-color 300ms ease;
+}
+.glass-card:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 4px rgba(0, 0, 0, 0.3), 0 26px 50px -22px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(139, 123, 255, 0.08);
+}
+
+/* Border beam (Vengeance UI): a short gradient travelling round the border. */
+.border-beam {
+  border: calc(var(--border-width) * 1px) solid transparent;
+  mask: linear-gradient(transparent, transparent), linear-gradient(white, white);
+  mask-clip: padding-box, border-box;
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+}
+.border-beam::after {
+  content: "";
+  position: absolute;
+  aspect-ratio: 1;
+  width: calc(var(--size) * 1px);
+  background: linear-gradient(to left, var(--color-from), var(--color-to), transparent);
+  offset-anchor: 90% 50%;
+  offset-path: rect(0 auto auto 0 round calc(var(--size) * 1px));
+  animation: border-beam calc(var(--duration) * 1s) infinite linear;
+}
+@keyframes border-beam {
+  100% { offset-distance: 100%; }
 }
 
 .shimmer-text {
@@ -157,4 +221,25 @@ html, body {
 }
 .scroll-none::-webkit-scrollbar {
   display: none;
+}
+
+/* The feed fades out under the top bar and the group chips instead of sliding hard
+   beneath them, and softly into the capture bar at the bottom. */
+.feed-mask {
+  mask-image: linear-gradient(to bottom, transparent 0, transparent var(--mask-top, 100px), #000 calc(var(--mask-top, 100px) + 48px), #000 calc(100% - 90px), transparent 100%);
+}
+@media (max-width: 767px) {
+  .feed-mask {
+    mask-image: linear-gradient(to bottom, transparent 0, transparent calc(var(--bar-h, 170px) + var(--bar-shift, 0px) + 40px), #000 calc(var(--bar-h, 170px) + var(--bar-shift, 0px) + 78px), #000 calc(100% - 120px), transparent 100%);
+  }
+}
+
+/* The light sweep across a toast (UI Lora glass toast). */
+.toast-sweep {
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: toast-sweep 1.4s ease-out 0.15s 1 forwards;
+}
+@keyframes toast-sweep {
+  to { transform: translateX(100%); }
 }

@@ -113,12 +113,18 @@ function Popover({ id, x, y, onClose, label, children }: { id: string; x: number
       ref={ref}
       role="dialog"
       aria-label={label}
-      initial={{ opacity: 0, scale: 0.96, y: -4 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ type: "spring", stiffness: 500, damping: 34 }}
-      style={{ left: pos.left, top: pos.top, transformOrigin: "top left", transition: "left 180ms ease-out, top 180ms ease-out" }}
-      className="glass fixed z-50 flex max-h-[calc(100dvh-24px)] w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border border-white/10 !bg-ink-850/[0.97] shadow-2xl shadow-black/50"
+      // Grows out of the spot you clicked, wherever the card ends up fitting on screen (origin-aware).
+      initial={{ opacity: 0, scale: 0.82, filter: "blur(8px)" }}
+      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+      exit={{ opacity: 0, scale: 0.9, filter: "blur(6px)", transition: { duration: 0.16 } }}
+      transition={{ type: "spring", stiffness: 460, damping: 32 }}
+      style={{
+        left: pos.left,
+        top: pos.top,
+        transformOrigin: `${Math.max(0, x - pos.left)}px ${Math.max(0, y - pos.top)}px`,
+        transition: "left 180ms ease-out, top 180ms ease-out",
+      }}
+      className="glass-menu fixed z-50 flex max-h-[calc(100dvh-24px)] w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[22px]"
     >
       {children}
     </motion.div>

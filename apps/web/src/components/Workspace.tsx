@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useMotionValue } from "motion/react";
 import type { User } from "@/lib/auth";
 import { useChunks, api, type Chunk } from "./useChunks";
 import MindMap from "./MindMap";
 import CaptureBar from "./CaptureBar";
-import Sidebar from "./Sidebar";
+import TopBar from "./TopBar";
+import { AmbientBackground } from "./fx";
 import PhoneBar from "./PhoneBar";
 import { saveView, type View } from "./views";
 import DetailPanel from "./DetailPanel";
@@ -21,7 +22,9 @@ import CardActions, { type ActionsTarget } from "./CardActions";
 import ArchivePanel, { ARCHIVE_DAYS } from "./ArchivePanel";
 
 export default function Workspace({ user, initialView = "map" }: { user: User; initialView?: View }) {
-  const { chunks, links, create, update, describe, remove, connect } = useChunks();
+  const { chunks, links, create, update, reorder, describe, remove, connect } = useChunks();
+  // How far the feed has scrolled: the top bar shrinks with it.
+  const scrollY = useMotionValue(0);
   const [view, setViewState] = useState<View>(initialView);
   const setView = useCallback((v: View) => {
     setViewState(v);
@@ -34,7 +37,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [settings, setSettings] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [actions, setActions] = useState<ActionsTarget | null>(null);
   const [archive, setArchive] = useState(false);
   const phone = useIsPhone();
@@ -50,11 +52,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
       api("/api/me", { method: "PATCH", body: JSON.stringify({ timezone: tz }) }).catch(() => {});
     }
   }, [user.timezone]);
-
-  // Small screens start with the sidebar folded away.
-  useEffect(() => {
-    if (window.innerWidth < 1024) setCollapsed(true); // eslint-disable-line react-hooks/set-state-in-effect
-  }, []);
 
   // ⌘K / Ctrl+K: capture. "/": search. Esc: close the panel.
   useEffect(() => {
@@ -132,7 +129,8 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
   // element; a click on a feed card or a map bubble opens it where you clicked.
   const openMenu: OpenMenu = (e, target) => {
     e.preventDefault();
-    if (target.type !== "chunk") return;
+    // A card that's still being saved has nothing to act on yet.
+    if (target.type !== "chunk" || target.id.startsWith("temp-")) return;
     const el = e.currentTarget as HTMLElement | null;
     const small = e.type === "click" && !!el && el.offsetWidth < 80;
     const r = small || (!e.clientX && !e.clientY) ? el?.getBoundingClientRect() : null;
@@ -145,6 +143,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
 
   return (
     <main className="app-backdrop relative h-full w-full overflow-hidden">
+      <AmbientBackground />
       <AnimatePresence mode="wait">
         {view === "map" ? (
           <motion.div key="map" className="absolute inset-0" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>
@@ -177,7 +176,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
                 onSelect={openCard}
                 onSchedule={(id, patch) => update(id, patch).catch(() => {})}
                 onCreateAt={(text, schedule) => create(text, schedule)}
-                sidebarOpen={!collapsed}
               />
             )}
           </motion.div>
@@ -189,7 +187,9 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
               onSubtask={subtask}
               onDone={setDone}
               selectedId={selectedId}
-              sidebarOpen={!collapsed}
+              menuId={actions?.id ?? null}
+              scrollY={scrollY}
+              onReorder={(ids) => reorder(ids).catch(() => say("Couldn't save that order"))}
               onMenu={openMenu}
               onRetag={(id, tags) => update(id, { tags }).catch(() => say("Couldn't save that move"))}
               onItems={(id, items) => update(id, { items }).catch(() => say("Couldn't save that"))}
@@ -199,28 +199,28 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         )}
       </AnimatePresence>
 
-      <Sidebar
+      <TopBar
         chunks={live}
         archived={archived}
         onArchive={() => setArchive(true)}
         view={view}
-        onView={setView}
+        onView={(v) => {
+          scrollY.set(0);
+          setView(v);
+        }}
         search={search}
         onSearch={setSearch}
         kind={kind}
         onKind={setKind}
-        tag={tag}
-        onTag={setTag}
         onFocus={openCard}
         onSettings={() => setSettings(true)}
         updateAvailable={version.updateAvailable}
         searchRef={searchRef}
-        collapsed={collapsed}
-        onCollapsed={setCollapsed}
-        onMenu={openMenu}
+        scrollY={scrollY}
       />
 
       <PhoneBar
+        scrollY={scrollY}
         chunks={live}
         archived={archived}
         onArchive={() => setArchive(true)}
@@ -289,12 +289,15 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         {toast && (
           <motion.div
             key={toast.id}
-            initial={{ opacity: 0, y: 8, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.96 }}
-            className="glass pointer-events-none fixed bottom-28 left-1/2 z-[60] -translate-x-1/2 rounded-full px-4 py-2 text-sm text-ink-100 shadow-xl shadow-black/40"
+            // Glass toast (after UI Lora's): frosted, with a light sweep across it.
+            initial={{ opacity: 0, y: 14, scale: 0.9, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: 8, scale: 0.95, filter: "blur(4px)" }}
+            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+            className="glass-strong pointer-events-none fixed bottom-28 left-1/2 z-[60] -translate-x-1/2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-medium text-ink-100"
           >
-            {toast.text}
+            <span aria-hidden className="toast-sweep absolute inset-0" />
+            <span className="relative">{toast.text}</span>
           </motion.div>
         )}
       </AnimatePresence>

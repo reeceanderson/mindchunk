@@ -33,7 +33,6 @@ type Props = {
   onSelect: (id: string, e: React.MouseEvent) => void;
   onSchedule: (id: string, patch: Patch) => void;
   onCreateAt: (text: string, schedule: Schedule) => Promise<unknown>;
-  sidebarOpen: boolean;
 };
 
 type Mode = "month" | "week";
@@ -60,7 +59,7 @@ function useNarrow() {
   );
 }
 
-export default function CalendarView({ chunks, selectedId, onSelect, onSchedule, onCreateAt, sidebarOpen }: Props) {
+export default function CalendarView({ chunks, selectedId, onSelect, onSchedule, onCreateAt }: Props) {
   const now = useNow();
   const narrow = useNarrow();
   const [mode, setMode] = useState<Mode>("week");
@@ -157,7 +156,7 @@ export default function CalendarView({ chunks, selectedId, onSelect, onSchedule,
   return (
     <div
       className={`absolute inset-0 flex gap-4 pb-32 pt-4 transition-[padding] duration-300 ${selectedId ? "pr-4 lg:pr-[392px]" : "pr-4"} ${
-        sidebarOpen ? "pl-[300px] max-lg:pl-4 max-lg:pt-[480px]" : "pl-4 pt-20 lg:pt-4 lg:pl-20"
+        "pl-4 pt-[88px]"
       }`}
     >
       <section className="glass flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl">

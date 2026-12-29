@@ -31,12 +31,13 @@ export default function DropChoice({ x, y, title, options, onDismiss }: { x: num
   return createPortal(
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: -4, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.97 }}
-      transition={{ type: "spring", stiffness: 500, damping: 34 }}
-      style={{ left, top, width: W }}
-      className="fixed z-[70] rounded-2xl border border-white/10 bg-ink-850 p-1.5 shadow-2xl shadow-black/60"
+      // Grows out of the point where the card was dropped (origin-aware).
+      initial={{ opacity: 0, scale: 0.8, filter: "blur(6px)" }}
+      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+      exit={{ opacity: 0, scale: 0.9, filter: "blur(4px)" }}
+      transition={{ type: "spring", stiffness: 520, damping: 32 }}
+      style={{ left, top, width: W, transformOrigin: `${x - left}px ${y - top}px` }}
+      className="glass-menu fixed z-[70] rounded-2xl p-1.5"
       role="menu"
       aria-label={title}
     >

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
 import { Archive, Search, Settings, SlidersHorizontal, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import { KIND_META, KIND_ORDER, formatWhen, relativeTime } from "./kinds";
@@ -10,6 +10,8 @@ import type { View } from "./views";
 import Sheet from "./Sheet";
 
 type Props = {
+  /** How far the feed has scrolled (the header shrinks with it). */
+  scrollY?: MotionValue<number>;
   chunks: Chunk[];
   view: View;
   onView: (v: View) => void;
@@ -56,15 +58,26 @@ export default function PhoneBar(p: Props) {
     return m;
   }, [p.chunks]);
   const activeFilters = (p.kind ? 1 : 0) + (p.tag ? 1 : 0);
+  // Sticky header that shrinks while the feed scrolls: the big title slides up and fades,
+  // the view switch and filters stay pinned. Views read --bar-shift to follow it.
+  const zero = useMotionValue(0);
+  const scrolled = p.scrollY ?? zero;
+  const shift = useTransform(scrolled, [0, 80], [0, -52], { clamp: true });
+  const titleFade = useTransform(scrolled, [0, 60], [1, 0], { clamp: true });
+  const titleScale = useTransform(scrolled, [0, 80], [1, 0.82], { clamp: true });
+  useMotionValueEvent(shift, "change", (v) => document.documentElement.style.setProperty("--bar-shift", `${v}px`));
 
   return (
     <>
-      <header
+      <motion.header
         ref={ref}
+        style={{ y: shift }}
         className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-ink-950 from-70% to-transparent px-4 pb-3 pt-[calc(env(safe-area-inset-top)+12px)] md:hidden"
       >
         <div className="pointer-events-auto flex items-center gap-2">
-          <h1 className="flex-1 text-[28px] font-bold tracking-tight">{TITLES[p.view]}</h1>
+          <motion.h1 style={{ opacity: titleFade, scale: titleScale }} className="flex-1 origin-left text-[28px] font-bold tracking-tight">
+            {TITLES[p.view]}
+          </motion.h1>
           <button
             onClick={() => {
               if (searching) p.onSearch("");
@@ -141,7 +154,7 @@ export default function PhoneBar(p: Props) {
             ))}
           </div>
         )}
-      </header>
+      </motion.header>
 
       <AnimatePresence>
         {filters && (
