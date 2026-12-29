@@ -1,6 +1,6 @@
 import "server-only";
 import { query, queryOne } from "./db";
-import { describeCapture, sortCapture } from "./ai";
+import { describeCapture, ownWords, sortCapture } from "./ai";
 import { firstUrl, unfurl } from "./unfurl";
 import { dropLinkImages, setChunkImages } from "./files";
 import { isRepeat, nextOccurrence, type Repeat } from "./repeat";
@@ -181,7 +181,8 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
       [
         userId,
         id,
-        sorted.kind === "link" && link.title ? link.title.slice(0, 80) : sorted.title,
+        // The page's title names a bare link; anything you wrote yourself names it instead.
+        sorted.kind === "link" && link.title && !ownWords(chunk.raw) ? link.title.slice(0, 80) : sorted.title,
         sorted.summary,
         sorted.kind,
         sorted.tags,

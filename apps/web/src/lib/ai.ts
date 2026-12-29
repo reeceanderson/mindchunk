@@ -321,19 +321,40 @@ export function sortWithRules(input: SortInput): SortResult {
 }
 
 /**
- * Sorts a capture. Tags are never invented: a capture gets one only when it starts
- * with "#tag" ("#education remind me to…"), and that tag is taken off the text first.
+ * Sorts a capture. Tags are never invented: a capture gets one only from a "#tag" at the
+ * start ("#education remind me to…") or straight after a pasted link
+ * ("https://… #recipes for sunday"), and that tag is taken off the text first.
  */
 export async function sortCapture(input: SortInput): Promise<SortResult> {
   const lead = leadingTag(input.text);
-  const text = lead ? input.text.trim().slice(lead.length + 1).trim() || input.text : input.text;
+  const text = lead ? lead.rest || input.text : input.text;
   const sorted = withRepeat(await sortOnce({ ...input, text }), { ...input, text });
-  return { ...sorted, tags: lead ? cleanTags([lead]) : [] };
+  return { ...sorted, tags: lead ? cleanTags([lead.tag]) : [] };
 }
 
-/** The tag a capture starts with: "#education remind me…" → "education". */
-export function leadingTag(text: string): string | null {
-  return text.trim().match(/^#([\p{L}\p{N}_-]+)(?=\s|$)/u)?.[1] ?? null;
+/**
+ * The capture's group tag and the text without it: "#education remind me…" → "education",
+ * also when the tag comes right after a link ("https://… #recipes for sunday").
+ */
+export function leadingTag(text: string): { tag: string; rest: string } | null {
+  const t = text.trim();
+  const m = t.match(/(^|https?:\/\/\S+\s+)#([\p{L}\p{N}_-]+)(?=\s|$)/u);
+  if (!m || m.index === undefined) return null;
+  // At the start, or after a link that is itself at the start or follows other words.
+  const rest = (t.slice(0, m.index) + m[1] + t.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim();
+  return { tag: m[2], rest };
+}
+
+const FILLER = /^(check|out|this|that|it|read|watch|listen|look|see|later|to|at|save|saved|for|me|cool|interesting|nice|link|here|a|the|please|pls|later!*|[^\p{L}\p{N}]+)$/iu;
+
+/**
+ * What you wrote besides links, the group tag and filler like "check this out" or
+ * "watch later": empty when the page's own title should name the card.
+ */
+export function ownWords(text: string): string {
+  const lead = leadingTag(text);
+  const words = (lead ? lead.rest : text).replace(/https?:\/\/\S+/g, " ").split(/\s+/).filter(Boolean);
+  return words.every((w) => FILLER.test(w)) ? "" : words.join(" ");
 }
 
 /**
