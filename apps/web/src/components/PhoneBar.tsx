@@ -22,6 +22,8 @@ type Props = {
   /** Opens a capture's actions card. */
   onFocus: (id: string, e: React.MouseEvent) => void;
   onSettings: () => void;
+  /** Shows a dot on the filters button and the Settings row when a newer version can be installed. */
+  updateAvailable: boolean;
   archived: number;
   onArchive: () => void;
 };
@@ -76,10 +78,11 @@ export default function PhoneBar(p: Props) {
           </button>
           <button
             onClick={() => setFilters(true)}
-            aria-label={activeFilters ? `Filters, ${activeFilters} on` : "Filters"}
+            aria-label={(activeFilters ? `Filters, ${activeFilters} on` : "Filters") + (p.updateAvailable ? ", update available" : "")}
             className="relative grid size-11 place-items-center rounded-full border border-ink-700 bg-ink-850 text-ink-200"
           >
             <SlidersHorizontal className="size-[18px]" />
+            {p.updateAvailable && <span className="absolute bottom-0.5 right-0.5 size-2.5 rounded-full bg-accent ring-2 ring-ink-850" />}
             {activeFilters > 0 && (
               <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-ink-950">{activeFilters}</span>
             )}
@@ -280,6 +283,11 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
           className="flex h-12 w-full items-center gap-3 rounded-2xl bg-ink-800 px-3.5 text-[15px] text-ink-200"
         >
           <Settings className="size-4" /> Settings
+          {p.updateAvailable && (
+            <span className="ml-auto flex items-center gap-1.5 text-sm text-accent">
+              <span className="size-2 rounded-full bg-accent" /> Update available
+            </span>
+          )}
         </button>
       </div>
     </>

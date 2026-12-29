@@ -24,6 +24,8 @@ type Props = {
   /** Opens a capture's actions card. */
   onFocus: (id: string, e: React.MouseEvent) => void;
   onSettings: () => void;
+  /** Shows a dot on the gear when a newer version can be installed. */
+  updateAvailable: boolean;
   /** How many done captures are in the archive. */
   archived: number;
   onArchive: () => void;
@@ -84,10 +86,12 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
         </button>
         <button
           onClick={p.onSettings}
-          className="rounded-lg p-1.5 text-ink-400 transition hover:bg-white/5 hover:text-ink-100"
-          aria-label="Settings"
+          className="relative rounded-lg p-1.5 text-ink-400 transition hover:bg-white/5 hover:text-ink-100"
+          aria-label={p.updateAvailable ? "Settings, update available" : "Settings"}
+          title={p.updateAvailable ? "Update available" : "Settings"}
         >
           <Settings className="size-4" />
+          {p.updateAvailable && <span className="absolute right-0.5 top-0.5 size-2 rounded-full bg-accent ring-2 ring-ink-900" />}
         </button>
         <button
           onClick={() => onCollapsed(!collapsed)}

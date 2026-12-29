@@ -15,6 +15,7 @@ import CalendarView from "./CalendarView";
 import PlanAgenda from "./PlanAgenda";
 import { useIsPhone } from "./useIsPhone";
 import SettingsDialog from "./SettingsDialog";
+import { useVersion } from "./useVersion";
 import type { OpenMenu } from "./ContextMenu";
 import CardActions, { type ActionsTarget } from "./CardActions";
 import ArchivePanel, { ARCHIVE_DAYS } from "./ArchivePanel";
@@ -37,6 +38,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
   const [actions, setActions] = useState<ActionsTarget | null>(null);
   const [archive, setArchive] = useState(false);
   const phone = useIsPhone();
+  const version = useVersion();
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const captureRef = useRef<HTMLTextAreaElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -194,6 +196,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         onTag={setTag}
         onFocus={openCard}
         onSettings={() => setSettings(true)}
+        updateAvailable={version.updateAvailable}
         searchRef={searchRef}
         collapsed={collapsed}
         onCollapsed={setCollapsed}
@@ -214,6 +217,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         onTag={setTag}
         onFocus={openCard}
         onSettings={() => setSettings(true)}
+        updateAvailable={version.updateAvailable}
       />
 
       <DetailPanel
@@ -231,7 +235,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
       />
 
       <CaptureBar onCapture={onCapture} inputRef={captureRef} />
-      <SettingsDialog open={settings} onClose={() => setSettings(false)} />
+      <SettingsDialog open={settings} onClose={() => setSettings(false)} version={version} />
       <ArchivePanel
         open={archive}
         chunks={chunks}

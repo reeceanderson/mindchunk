@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Bot, Check, ExternalLink, Loader2, LogOut, Send, Sparkles, X } from "lucide-react";
+import { Bot, Check, ExternalLink, GitCommitHorizontal, Loader2, LogOut, Send, Sparkles, X } from "lucide-react";
 import type { User } from "@/lib/auth";
 import { api } from "./useChunks";
+import UpdateControls, { describeVersion } from "./UpdateControls";
+import type { VersionState } from "./useVersion";
 
 type Me = { user: User; features: { ai: boolean; telegram: boolean; telegramBot: string | null } };
 
-export default function SettingsDialog({ open, onClose: close }: { open: boolean; onClose: () => void }) {
+export default function SettingsDialog({ open, onClose: close, version }: { open: boolean; onClose: () => void; version: VersionState }) {
   const [me, setMe] = useState<Me | null>(null);
   const [tgLink, setTgLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -116,6 +118,14 @@ export default function SettingsDialog({ open, onClose: close }: { open: boolean
                       <option key={z}>{z}</option>
                     ))}
                   </select>
+                </Row>
+
+                <Row
+                  icon={<GitCommitHorizontal className="size-4 text-ink-300" />}
+                  title="Version"
+                  desc={version.info ? describeVersion(version.info.current) : "…"}
+                >
+                  <UpdateControls version={version} />
                 </Row>
 
                 <div className="flex items-center border-t border-white/5 pt-4 text-sm">

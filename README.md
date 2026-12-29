@@ -49,7 +49,8 @@ Free and aggregated models vary a lot, so the server makes every step tolerant:
 ## Run it on your home server
 
 ```bash
-cp apps/web/.env.example .env      # set LLM_*, ALLOWED_EMAILS, TELEGRAM_BOT_TOKEN…
+cp apps/web/.env.example .env      # set LLM_*, ALLOWED_EMAILS, TELEGRAM_BOT_TOKEN, UPDATER_TOKEN…
+docker login ghcr.io               # once; see "Updates" below
 docker compose up -d               # http://<server>:3000
 ```
 
@@ -57,9 +58,38 @@ Data lives in `./data`; back up that folder.
 
 **HTTPS with nginx in the same stack:** put your certificate and key in `deploy/certs/mindchunk.crt` and `deploy/certs/mindchunk.key`, set `server_name` in `deploy/nginx.conf`, then run `docker compose --profile proxy up -d`. To use an nginx you already run instead, copy `deploy/nginx.conf` into it and point `proxy_pass` at port 3000. Either way, nginx must send `X-Forwarded-Proto`: the app uses it to mark the sign-in cookie HTTPS-only. Over plain `http://` the cookie is left without that flag so LAN sign-in still works. `COOKIE_SECURE=true|false` overrides the guess.
 
-Update after a `git pull`: `docker compose up -d --build`. If the aggregator runs on the same machine, use `LLM_BASE_URL=http://host.docker.internal:<port>/v1`. Without Docker: `cd apps/web && npm ci && npm run build && npm start`.
+If the aggregator runs on the same machine, use `LLM_BASE_URL=http://host.docker.internal:<port>/v1`. Without Docker: `cd apps/web && npm ci && npm run build && npm start`.
 
 **Reaching it from your phone away from home:** the simplest safe route is [Tailscale](https://tailscale.com) on the server and the phone, plus `tailscale serve 3000`, which gives you an HTTPS address. A Cloudflare Tunnel works too. Avoid opening port 3000 on your router. Set `ALLOWED_EMAILS` so only you can sign in.
+
+## Updates
+
+Every push to `main` builds a new image in GitHub Actions (`.github/workflows/image.yml`) and pushes it to `ghcr.io/reeceanderson/mindchunk`, tagged `latest` and `sha-<commit>`. The server pulls it from there; GitHub never has to reach your network. The image knows which commit it was built from, so **Settings → Version** shows what's running.
+
+**One-time setup on the server.** The repo is private, so its image is too, and the server needs a read-only login:
+
+1. On GitHub: your avatar → **Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)**. Give it a name like "mindchunk server", pick an expiry, and tick **only `read:packages`**. Copy the token.
+2. On the server, in the Mindchunk folder, as the user that runs `docker compose` (root, if you use `sudo docker compose`):
+   ```bash
+   echo '<the token>' | docker login ghcr.io -u <your GitHub username> --password-stdin
+   ```
+   This saves it in `~/.docker/config.json`. Do it before the first `docker compose up`: the updater mounts that folder and won't start without it. If the login lives somewhere else, set `DOCKER_CONFIG_DIR` in `.env`.
+3. Put a random `UPDATER_TOKEN` in `.env` (`openssl rand -hex 32`), then `docker compose up -d`.
+
+**Updating with the button.** The app checks for a new image when it loads and every 30 minutes; a dot on the Settings gear means one is ready. Settings → Version shows its commit message and an **Update** button. Pressing it pulls the image and restarts the app (your data in `./data` stays put); the page reloads by itself when the new version answers. The work is done by a small `updater` service in `docker-compose.yml`. It is the only container with the Docker socket, publishes no port, answers only requests carrying `UPDATER_TOKEN`, and only ever runs `docker pull` and `docker compose pull web` / `up -d web` on this project. `docker compose logs updater` shows what it did.
+
+**Updating by itself.** Set `AUTO_UPDATE=true` in `.env`. The updater then checks every `AUTO_UPDATE_EVERY_MINUTES` (30) and installs a new version only between `AUTO_UPDATE_HOURS` (`3-5` means 03:00 to 05:00; `23-2` wraps past midnight), in the time zone `TZ` (UTC if unset). Run `docker compose up -d` after changing `.env`.
+
+**By hand.** `docker compose pull web && docker compose up -d web`. Or, to build from this checkout instead of using the image: `git pull && docker compose up -d --build`. Without `UPDATER_TOKEN`, Settings shows the `git pull` way instead of the button.
+
+**Rolling back.** Find the build you want on the repo's **Packages** page (or in the Actions log): each has a `sha-<commit>` tag. Pin it in `.env` and restart the app:
+
+```bash
+MINDCHUNK_IMAGE=ghcr.io/reeceanderson/mindchunk:sha-abc1234
+docker compose up -d web
+```
+
+While pinned, the app reports itself up to date. Delete the line and run `docker compose pull web && docker compose up -d web` to follow `latest` again. Database changes are applied by the app on startup, so check that an older build still copes with your data before you roll back far; a backup of `./data` first is the safe move.
 
 ## Telegram capture bot
 
@@ -101,6 +131,7 @@ Every endpoint takes the web cookie or `Authorization: Bearer <token>` (the toke
 | GET / PATCH / DELETE | `/api/chunks/:id` | Read, edit (`title`, `kind`, `tags`, `items`, `due_at`, `ends_at`, `all_day`, `done`, `resort: true`…), delete |
 | POST | `/api/links` `{a, b, connected}` | Connect two chunks by hand |
 | GET / PATCH | `/api/me` | Profile, features; set `timezone` |
+| GET / POST | `/api/version` | Running version and whether a newer image exists (`?refresh=1` skips the 5-minute cache) / start an update |
 | POST | `/api/push-tokens` `{token}` | Register an Expo push token |
 | GET | `/api/cron/reminders` | For serverless hosts only; needs `CRON_SECRET` |
 

@@ -1,0 +1,60 @@
+# Builds the web app's Docker image on every push to main and pushes it to
+# ghcr.io/reeceanderson/mindchunk as :latest and :sha-<short sha>. The home server
+# pulls it from there (Settings → Version → Update, or AUTO_UPDATE in .env).
+name: Image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer push makes an older build pointless; cancel it so :latest is always the newest.
+concurrency:
+  group: image
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/reeceanderson/mindchunk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The commit message goes in through git, not the event payload, so nothing a commit
+      # author writes is ever pasted into a shell command. Quotes are swapped because the
+      # build-args input parses them.
+      - name: Version details
+        id: version
+        run: |
+          echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "subject=$(git log -1 --format=%s | tr '"' "'")" >> "$GITHUB_OUTPUT"
+          echo "built=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: apps/web
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:sha-${{ steps.version.outputs.short }}
+          build-args: |
+            APP_COMMIT=${{ github.sha }}
+            APP_COMMIT_MESSAGE=${{ steps.version.outputs.subject }}
+            APP_BUILT_AT=${{ steps.version.outputs.built }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
