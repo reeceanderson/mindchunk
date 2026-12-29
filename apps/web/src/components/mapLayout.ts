@@ -35,6 +35,30 @@ const apart = (p: Placed, q: Placed) => Math.abs(p.x - q.x) >= CHUNK_W + GAP || 
 /** Clear of the topic's own label, which sits at the middle of its rings (about 150 by 40). */
 const offLabel = (p: Placed) => Math.abs(p.x) >= CHUNK_W / 2 + 75 + GAP || Math.abs(p.y) >= CHUNK_H / 2 + 20 + GAP;
 
+/** Clear of the hub (a 112px circle at the middle of the map). */
+const offHub = (p: Placed) => Math.abs(p.x) >= CHUNK_W / 2 + 56 + GAP || Math.abs(p.y) >= CHUNK_H / 2 + 56 + GAP;
+
+/**
+ * Spare spots around a topic for a card whose ring spot is taken: ovals growing outward,
+ * spots spaced closer than a card, the side facing the hub left for last.
+ */
+function* spareSpots(toHub: number): Generator<Placed> {
+  for (let k = 0; k < 60; k++) {
+    const rx = CHUNK_W / 2 + 90 + k * 60;
+    const ry = CHUNK_H / 2 + 40 + k * 36;
+    const around = 2 * Math.PI * Math.sqrt((rx * rx + ry * ry) / 2);
+    const n = Math.max(8, Math.ceil(around / 70));
+    // Starting opposite the hub and working round both ways, so cards stay on the far side.
+    for (let i = 0; i < n; i++) {
+      const step = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+      const a = toHub + Math.PI + (step * 2 * Math.PI) / n;
+      const fromHub = Math.abs(Math.atan2(Math.sin(a - toHub), Math.cos(a - toHub)));
+      if (fromHub < HUB_GAP / 2 && k < 30) continue;
+      yield { x: Math.cos(a) * rx, y: Math.sin(a) * ry };
+    }
+  }
+}
+
 /**
  * The rings for a topic with `count` cards: each the smallest oval (wider than tall, like
  * the cards) on which its cards don't touch each other, the topic in the middle, or the
@@ -72,7 +96,8 @@ function ringsFor(count: number, toHub: number): Ring[] {
  * Radial layout: you in the middle, each tag on a ring around you, and each tag's
  * cards in an oval ring (or a few, for big topics) around it, open on the side facing
  * you. Deterministic, so the map doesn't jump around between refreshes. Anything the
- * user dragged keeps its saved position (cards and topics are both saved on the server).
+ * user dragged keeps its saved position (cards and topics are both saved on the server),
+ * and no card is laid out on top of another card, a topic label or the hub.
  */
 export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>): MapLayout {
   const groups = new Map<string, Chunk[]>();
@@ -109,7 +134,21 @@ export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>)
     const base = { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
     const pos = tagOverrides[tag] ?? base;
     tags.push({ tag, count: list.length, pos, angle });
+  });
 
+  // Cards you placed by hand stay put, and everything else keeps clear of them, of
+  // every topic label and of the hub, whichever topic they belong to.
+  const taken: Placed[] = [];
+  for (const c of chunks) {
+    if (c.pos_x != null && c.pos_y != null) {
+      chunkPos.set(c.id, { x: c.pos_x, y: c.pos_y });
+      taken.push({ x: c.pos_x, y: c.pos_y });
+    }
+  }
+  const free = (p: Placed) => offHub(p) && tags.every((t) => offLabel({ x: p.x - t.pos.x, y: p.y - t.pos.y })) && taken.every((q) => apart(p, q));
+
+  order.forEach(([tag, list], i) => {
+    const pos = tags[i].pos;
     // The open side of the ring faces the hub, wherever the topic has been moved to.
     const toHub = Math.atan2(-pos.y, -pos.x);
     const rings = ringsFor(list.length, toHub);
@@ -121,12 +160,21 @@ export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>)
       for (let r = 0; r < ring.count; r++, j++) {
         const c = sorted[j];
         primaryTag.set(c.id, tag);
-        if (c.pos_x != null && c.pos_y != null) {
-          chunkPos.set(c.id, { x: c.pos_x, y: c.pos_y });
-          continue;
+        if (chunkPos.has(c.id)) continue;
+        // Its spot on the ring, unless something already sits there: then the nearest free spot.
+        const ideal = onRing(ring, r, toHub);
+        let p = { x: pos.x + ideal.x, y: pos.y + ideal.y };
+        if (!free(p)) {
+          for (const s of spareSpots(toHub)) {
+            const q = { x: pos.x + s.x, y: pos.y + s.y };
+            if (free(q)) {
+              p = q;
+              break;
+            }
+          }
         }
-        const p = onRing(ring, r, toHub);
-        chunkPos.set(c.id, { x: pos.x + p.x, y: pos.y + p.y });
+        chunkPos.set(c.id, p);
+        taken.push(p);
       }
     }
   });
