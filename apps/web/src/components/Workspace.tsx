@@ -111,6 +111,16 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
     [create],
   );
 
+  /** Puts a card under another (or, with null, takes it out); it then lays itself out next to its parent on the map. */
+  const subtask = useCallback(
+    (id: string, parentId: string | null) => {
+      update(id, { parent_id: parentId, pos_x: null, pos_y: null }).catch(() => setToast({ text: "Couldn't save that", id: Date.now() }));
+    },
+    [update],
+  );
+  const setDone = useCallback((id: string, done: boolean) => void update(id, { done }).catch(() => {}), [update]);
+  const addSubtask = useCallback((parentId: string, text: string) => void create(text, undefined, [], parentId).catch(() => {}), [create]);
+
   const say = useCallback((text: string) => {
     const id = Date.now();
     setToast({ text, id });
@@ -149,6 +159,10 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
               focus={focus}
               onSelect={(id, f) => (id && f ? focusOn(id) : setSelectedId(id))}
               onMoveChunk={(id, pos) => update(id, { pos_x: pos.x, pos_y: pos.y }).catch(() => {})}
+              onSubtask={(id, parentId) => {
+                subtask(id, parentId);
+                say("Made it a subtask");
+              }}
               onMenu={openMenu}
             />
           </motion.div>
@@ -171,6 +185,9 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
           <motion.div key="feed" className="absolute inset-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.3 }}>
             <FeedView
               chunks={feedChunks}
+              all={chunks}
+              onSubtask={subtask}
+              onDone={setDone}
               selectedId={selectedId}
               sidebarOpen={!collapsed}
               onMenu={openMenu}
@@ -232,6 +249,9 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         }}
         onConnect={(a, b, c) => connect(a, b, c).catch(() => {})}
         onFocus={(id) => (view === "map" ? focusOn(id) : setSelectedId(id))}
+        onSubtask={subtask}
+        onDone={setDone}
+        onAddSubtask={addSubtask}
       />
 
       <CaptureBar onCapture={onCapture} inputRef={captureRef} />
@@ -261,6 +281,7 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
         }}
         onOpen={(id) => (view === "map" ? focusOn(id) : setSelectedId(id))}
         onShow={(id) => setActions((a) => a && { ...a, id })}
+        onDone={setDone}
         onToast={say}
         archiveDays={ARCHIVE_DAYS}
       />

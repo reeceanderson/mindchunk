@@ -9,6 +9,8 @@ export type MapLayout = {
   tags: { tag: string; count: number; pos: Placed; angle: number }[];
   chunkPos: Map<string, Placed>;
   primaryTag: Map<string, string>;
+  /** Subtask → the card it hangs from on the map (when that card is on the map too). */
+  parentOf: Map<string, string>;
 };
 
 export const primaryTagOf = (c: Chunk) => c.tags[0] ?? INBOX;
@@ -37,6 +39,21 @@ const offLabel = (p: Placed) => Math.abs(p.x) >= CHUNK_W / 2 + 75 + GAP || Math.
 
 /** Clear of the hub (a 112px circle at the middle of the map). */
 const offHub = (p: Placed) => Math.abs(p.x) >= CHUNK_W / 2 + 56 + GAP || Math.abs(p.y) >= CHUNK_H / 2 + 56 + GAP;
+
+/** Spots around a parent card for its subtasks: nearest first, starting on the side facing away from its topic. */
+function* aroundCard(away: number): Generator<Placed> {
+  for (let k = 0; k < 40; k++) {
+    const rx = CHUNK_W + GAP + k * 50;
+    const ry = CHUNK_H + GAP + k * 30;
+    const around = 2 * Math.PI * Math.sqrt((rx * rx + ry * ry) / 2);
+    const n = Math.max(8, Math.ceil(around / 60));
+    for (let i = 0; i < n; i++) {
+      const step = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+      const a = away + (step * 2 * Math.PI) / n;
+      yield { x: Math.cos(a) * rx, y: Math.sin(a) * ry };
+    }
+  }
+}
 
 /**
  * Spare spots around a topic for a card whose ring spot is taken: ovals growing outward,
@@ -100,8 +117,16 @@ function ringsFor(count: number, toHub: number): Ring[] {
  * and no card is laid out on top of another card, a topic label or the hub.
  */
 export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>): MapLayout {
+  // Subtasks hang from their parent card instead of from a topic.
+  const byId = new Map(chunks.map((c) => [c.id, c]));
+  const parentOf = new Map<string, string>();
+  for (const c of chunks) {
+    const p = c.parent_id ? byId.get(c.parent_id) : undefined;
+    if (p && p.id !== c.id && !(p.parent_id && byId.has(p.parent_id))) parentOf.set(c.id, p.id);
+  }
   const groups = new Map<string, Chunk[]>();
   for (const c of chunks) {
+    if (parentOf.has(c.id)) continue;
     const t = primaryTagOf(c);
     if (!groups.has(t)) groups.set(t, []);
     groups.get(t)!.push(c);
@@ -133,7 +158,8 @@ export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>)
     cursor += share;
     const base = { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
     const pos = tagOverrides[tag] ?? base;
-    tags.push({ tag, count: list.length, pos, angle });
+    const subs = chunks.filter((c) => list.some((p) => parentOf.get(c.id) === p.id)).length;
+    tags.push({ tag, count: list.length + subs, pos, angle });
   });
 
   // Cards you placed by hand stay put, and everything else keeps clear of them, of
@@ -179,5 +205,27 @@ export function layoutMap(chunks: Chunk[], tagOverrides: Record<string, Placed>)
     }
   });
 
-  return { tags, chunkPos, primaryTag };
+  // Subtasks: around their parent, oldest nearest, clear of everything placed so far.
+  const subs = chunks.filter((c) => parentOf.has(c.id)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  for (const c of subs) {
+    const parentId = parentOf.get(c.id)!;
+    const tag = primaryTag.get(parentId) ?? INBOX;
+    primaryTag.set(c.id, tag);
+    if (chunkPos.has(c.id)) continue;
+    const at = chunkPos.get(parentId)!;
+    const topic = tags.find((t) => t.tag === tag)?.pos ?? { x: 0, y: 0 };
+    const away = Math.atan2(at.y - topic.y, at.x - topic.x);
+    let p = { x: at.x + Math.cos(away) * (CHUNK_W + GAP), y: at.y };
+    for (const s of aroundCard(away)) {
+      const q = { x: at.x + s.x, y: at.y + s.y };
+      if (free(q)) {
+        p = q;
+        break;
+      }
+    }
+    chunkPos.set(c.id, p);
+    taken.push(p);
+  }
+
+  return { tags, chunkPos, primaryTag, parentOf };
 }

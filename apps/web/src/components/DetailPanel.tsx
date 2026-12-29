@@ -12,6 +12,7 @@ import { KIND_META, KIND_ORDER, formatWhen, kindMeta, relativeTime, tagColor } f
 import LinkPreview from "./LinkPreview";
 import Lightbox from "./Lightbox";
 import { imageFiles, imageUrl, uploadImage } from "./images";
+import SubtaskList, { subtasksOf } from "./Subtasks";
 
 type Props = {
   chunk: Chunk | null;
@@ -22,6 +23,10 @@ type Props = {
   onDelete: (id: string) => void;
   onConnect: (a: string, b: string, connected: boolean) => void;
   onFocus: (id: string) => void;
+  /** Makes it a subtask of another card (or, with null, takes it out). */
+  onSubtask: (id: string, parentId: string | null) => void;
+  onDone: (id: string, done: boolean) => void;
+  onAddSubtask: (parentId: string, text: string) => void;
 };
 
 /** <input type="datetime-local"> wants local "YYYY-MM-DDTHH:mm". */
@@ -148,7 +153,7 @@ export default function DetailPanel(p: Props) {
   );
 }
 
-function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, onFocus, phone }: Props & { chunk: Chunk; phone: boolean }) {
+function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, onFocus, onSubtask, onDone, onAddSubtask, phone }: Props & { chunk: Chunk; phone: boolean }) {
   const meta = kindMeta(chunk.kind);
   const [title, setTitle] = useState(chunk.title ?? "");
   const [raw, setRaw] = useState(chunk.raw);
@@ -230,6 +235,8 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
         </Field>
 
         <LinkField chunk={chunk} save={save} box={box} />
+
+        <SubtaskFields chunk={chunk} chunks={chunks} onSubtask={onSubtask} onDone={onDone} onAddSubtask={onAddSubtask} onFocus={onFocus} phone={phone} />
 
         <Pictures chunk={chunk} save={save} />
 
@@ -418,6 +425,94 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
           {confirmDelete && "Delete?"}
         </button>
       </div>
+    </>
+  );
+}
+
+/**
+ * Where the card sits: under another card ("Subtask of", with a picker to choose one), or
+ * with subtasks of its own to tick off, open, take out or add. One level deep, so a
+ * subtask has no subtasks of its own.
+ */
+function SubtaskFields({
+  chunk,
+  chunks,
+  onSubtask,
+  onDone,
+  onAddSubtask,
+  onFocus,
+  phone,
+}: Pick<Props, "chunks" | "onSubtask" | "onDone" | "onAddSubtask" | "onFocus"> & { chunk: Chunk; phone: boolean }) {
+  const [picking, setPicking] = useState(false);
+  const [q, setQ] = useState("");
+  const parent = chunk.parent_id ? chunks.find((c) => c.id === chunk.parent_id) : undefined;
+  const subtasks = subtasksOf(chunks, chunk.id);
+  const choices = useMemo(() => {
+    if (!picking) return [];
+    const needle = q.trim().toLowerCase();
+    return chunks
+      .filter((c) => c.id !== chunk.id && !c.done && c.parent_id !== chunk.id && !c.parent_id)
+      .filter((c) => !needle || (c.title ?? c.raw).toLowerCase().includes(needle))
+      .slice(0, 6);
+  }, [picking, q, chunks, chunk.id]);
+  const small = "rounded-lg px-2.5 py-1 text-xs text-ink-300 transition hover:bg-white/[0.06] hover:text-ink-100";
+  return (
+    <>
+      <Field label="Subtask of">
+        {parent ? (
+          <div className="flex items-center gap-2 rounded-xl border border-ink-700 bg-ink-900/70 py-1.5 pl-3 pr-1.5">
+            <button type="button" onClick={() => onFocus(parent.id)} className="min-w-0 flex-1 truncate text-left text-sm text-ink-100 hover:underline">
+              {parent.title ?? parent.raw}
+            </button>
+            <button type="button" onClick={() => onSubtask(chunk.id, null)} className={small} title="It becomes its own card again">
+              Take out
+            </button>
+          </div>
+        ) : picking ? (
+          <div className="rounded-xl border border-ink-700 bg-ink-900/70 p-1.5">
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setPicking(false))}
+              placeholder="Find the card it belongs under"
+              aria-label="Find the parent card"
+              className={`h-8 w-full bg-transparent px-1.5 outline-none placeholder:text-ink-600 ${phone ? "text-base" : "text-sm"}`}
+            />
+            {choices.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => {
+                  onSubtask(chunk.id, c.id);
+                  setPicking(false);
+                  setQ("");
+                }}
+                className="block w-full truncate rounded-lg px-1.5 py-1.5 text-left text-sm text-ink-300 hover:bg-white/5"
+              >
+                {c.title ?? c.raw}
+              </button>
+            ))}
+            {choices.length === 0 && <p className="px-1.5 py-1 text-xs text-ink-600">No matching cards</p>}
+          </div>
+        ) : (
+          <button type="button" onClick={() => setPicking(true)} className="flex items-center gap-1.5 px-1 text-xs text-ink-400 hover:text-ink-100">
+            <Plus className="size-3.5" /> Put it under another card…
+          </button>
+        )}
+      </Field>
+      {!parent && (
+        <Field label={subtasks.length ? `Subtasks · ${subtasks.filter((s) => s.done).length}/${subtasks.length}` : "Subtasks"}>
+          <SubtaskList
+            subtasks={subtasks}
+            onToggle={onDone}
+            onOpen={(id) => onFocus(id)}
+            onDetach={(id) => onSubtask(id, null)}
+            onAdd={(text) => onAddSubtask(chunk.id, text)}
+            size={phone ? "lg" : "md"}
+          />
+        </Field>
+      )}
     </>
   );
 }

@@ -27,6 +27,8 @@ export type Chunk = {
   link_image: string | null;
   /** Uploaded pictures (file ids, shown at /api/files/:id), in order. */
   images: string[];
+  /** The card this one is a subtask of. */
+  parent_id: string | null;
   source: string;
   status: "processing" | "ready" | "failed";
   done: boolean;
@@ -40,7 +42,7 @@ export type Chunk = {
 
 export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
 
-const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, repeat, repeat_from, remind_status, sorted_by, url, link_title, link_image, images,
+const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, repeat, repeat_from, remind_status, sorted_by, url, link_title, link_image, images, parent_id,
   source, status, done, done_at, pos_x, pos_y, created_at, updated_at`;
 
 function normalize(row: Record<string, unknown>): Chunk {
@@ -78,7 +80,14 @@ export type Schedule = { due_at: string; ends_at?: string | null; all_day?: bool
  * `schedule` comes from the calendar (a capture dropped on a day or time slot);
  * a time written in the text itself still wins over it.
  */
-export async function createChunk(userId: string, raw: string, source: string, schedule?: Schedule, images: unknown[] = []): Promise<Chunk> {
+export async function createChunk(
+  userId: string,
+  raw: string,
+  source: string,
+  schedule?: Schedule,
+  images: unknown[] = [],
+  parentId?: string | null,
+): Promise<Chunk> {
   const text = raw.trim().slice(0, 10_000);
   const row = await queryOne(
     `insert into chunks (user_id, raw, source, url, due_at, ends_at, all_day, remind_status)
@@ -89,6 +98,7 @@ export async function createChunk(userId: string, raw: string, source: string, s
   if (images.length) {
     chunk = { ...chunk, images: await setChunkImages(userId, chunk.id, images) };
   }
+  if (parentId) chunk = { ...chunk, parent_id: await setParent(userId, chunk.id, parentId) };
   void processChunk(userId, chunk.id).catch((err) => console.error("[mindchunk] process failed", err));
   return chunk;
 }
@@ -199,6 +209,8 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
       ],
     );
     await rollRepeats(id);
+    // Filed under a card the capture names (or that the AI is sure of), unless you already chose one.
+    if (sorted.parent && !chunk.parent_id) await setParent(userId, id, sorted.parent);
     if (sorted.by === "llm") {
       // The AI answers again: let rule-sorted captures retry now rather than after their backoff.
       await query(`update chunks set sort_attempts = 0, sorted_at = null where user_id = $1 and sorted_by = 'rules' and sort_attempts > 0`, [userId]);
@@ -227,6 +239,8 @@ export type ChunkPatch = Partial<{
   images: string[];
   /** A link set by hand (null removes it). */
   url: string | null;
+  /** Makes it a subtask of another card (null takes it out). */
+  parent_id: string | null;
   raw: string;
   kind: string;
   tags: string[];
@@ -307,6 +321,7 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
   if (patch.repeat !== undefined) add("repeat = ?", patch.repeat);
   // A series counts from its latest hand-set start.
   if (patch.due_at !== undefined || patch.repeat !== undefined) sets.push(`repeat_from = ${dueParam ?? "due_at"}`);
+  if (patch.parent_id !== undefined) await setParent(userId, id, patch.parent_id);
   if (patch.url !== undefined) {
     const before = await getChunk(userId, id);
     if (before && before.url !== patch.url) {
@@ -321,6 +336,26 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
   await rollRepeats(id);
   if (newLink) void refreshLink(userId, id, newLink);
   return getChunk(userId, id);
+}
+
+/**
+ * Puts a card under another one, or (with null) takes it out. Subtasks are one level
+ * deep: under a subtask means under that subtask's parent, and a card's own subtasks
+ * move along with it. Returns the parent it ended up with.
+ */
+export async function setParent(userId: string, id: string, parentId: string | null): Promise<string | null> {
+  if (!parentId) {
+    await query(`update chunks set parent_id = null, updated_at = now() where user_id = $1 and id = $2`, [userId, id]);
+    return null;
+  }
+  const target = await queryOne<{ id: string; parent_id: string | null }>(
+    `select id, parent_id from chunks where user_id = $1 and id = $2`,
+    [userId, parentId],
+  );
+  const parent = target ? String(target.parent_id ?? target.id) : null;
+  if (!parent || parent === id) return (await getChunk(userId, id))?.parent_id ?? null;
+  await query(`update chunks set parent_id = $3, updated_at = now() where user_id = $1 and (id = $2 or parent_id = $2)`, [userId, id, parent]);
+  return parent;
 }
 
 /** Fetches a link preview in the background and saves it, unless the link changed again meanwhile. */

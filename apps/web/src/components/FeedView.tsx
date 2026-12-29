@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Loader2, MoreHorizontal } from "lucide-react";
+import { Check, ChevronDown, CornerDownRight, FolderInput, Layers, Loader2, MoreHorizontal } from "lucide-react";
+import DropChoice from "./DropChoice";
+import SubtaskList, { progressOf, subtasksOf } from "./Subtasks";
 import LinkPreview, { CardPictures } from "./LinkPreview";
 import type { Chunk } from "./useChunks";
 import type { OpenMenu } from "./ContextMenu";
@@ -13,6 +15,12 @@ import { cleanTag, groupByTag, leaveGroupTags, suggestTag, withFront } from "./g
 
 type Props = {
   chunks: Chunk[];
+  /** Every capture, done ones too: a card lists its subtasks from these. */
+  all: Chunk[];
+  /** Makes a card a subtask of another (or, with null, takes it out). */
+  onSubtask: (id: string, parentId: string | null) => void;
+  /** Ticks a subtask off (or back on). */
+  onDone: (id: string, done: boolean) => void;
   selectedId: string | null;
   sidebarOpen: boolean;
   onMenu: OpenMenu;
@@ -24,14 +32,22 @@ type Props = {
 };
 
 type Naming = { a: string; b: string; x: number; y: number; value: string };
+/** A card dropped on another card, waiting for you to say what that means. */
+type Dropped = { a: string; b: string; x: number; y: number };
 
 /**
  * Everything as cards, newest first, grouped by tag into tinted boxes, each a masonry
  * that reflows smoothly; cards with no group sit loose below. Cards can be dragged into
  * a group, out of one (onto the loose cards), or onto a loose card to start a new group.
  */
-export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRetag, onToast, onItems }: Props) {
-  const groups = useMemo(() => groupByTag(chunks), [chunks]);
+export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, sidebarOpen, onMenu, onRetag, onToast, onItems }: Props) {
+  // A subtask shows inside its parent's card, not as a card of its own (unless its parent is hidden).
+  const top = useMemo(() => {
+    const shown = new Set(chunks.map((c) => c.id));
+    return chunks.filter((c) => !c.parent_id || !shown.has(c.parent_id));
+  }, [chunks]);
+  const groups = useMemo(() => groupByTag(top), [top]);
+  const [dropped, setDropped] = useState<Dropped | null>(null);
   const groupTags = useMemo(() => new Set(groups.flatMap((g) => (g.tag ? [g.tag] : []))), [groups]);
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks]);
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
@@ -188,8 +204,8 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
                       <div className="grid grid-cols-1 gap-4 max-md:gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                         <AnimatePresence initial={false}>
                           {g.chunks.map((c, i) => {
-                            // Dropping onto a loose card starts a new group with it.
-                            const pairable = !g.tag && !!dragged && dragged.id !== c.id;
+                            // Dropping onto another card asks: make it a subtask, or group them.
+                            const pairable = !!dragged && dragged.id !== c.id && c.parent_id !== dragged.id;
                             return (
                               <div
                                 key={c.id}
@@ -206,9 +222,7 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
                                     ? (e) => {
                                         e.preventDefault();
                                         e.stopPropagation();
-                                        if (dragged) {
-                                          setNaming({ a: dragged.id, b: c.id, x: e.clientX, y: e.clientY, value: suggestTag(dragged, c) });
-                                        }
+                                        if (dragged) setDropped({ a: dragged.id, b: c.id, x: e.clientX, y: e.clientY });
                                         endDrag();
                                       }
                                     : undefined
@@ -221,7 +235,10 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
                                   chunk={c}
                                   index={i}
                                   selected={c.id === selectedId}
+                                  subtasks={subtasksOf(all, c.id)}
                                   onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
+                                  onOpen={(id, e) => onMenu(e, { type: "chunk", id })}
+                                  onDone={onDone}
                                   onToggleItem={(i) => onItems(c.id, c.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
                                 />
                               </div>
@@ -262,6 +279,54 @@ export default function FeedView({ chunks, selectedId, sidebarOpen, onMenu, onRe
       </div>
 
       <AnimatePresence>{naming && <NameGroup naming={naming} onChange={setNaming} onDone={makeGroup} />}</AnimatePresence>
+      <AnimatePresence>
+        {dropped &&
+          (() => {
+            const a = byId.get(dropped.a);
+            const b = byId.get(dropped.b);
+            if (!a || !b) return null;
+            const bGroup = groupOf(b);
+            const name = (c: Chunk) => `“${(c.title ?? c.raw).slice(0, 40)}”`;
+            const close = () => setDropped(null);
+            return (
+              <DropChoice
+                key="drop"
+                x={dropped.x}
+                y={dropped.y}
+                title={`${(a.title ?? a.raw).slice(0, 40)} →`}
+                onDismiss={close}
+                options={[
+                  {
+                    label: `Subtask of ${name(b)}`,
+                    icon: CornerDownRight,
+                    onPick: () => {
+                      close();
+                      onSubtask(a.id, b.id);
+                      onToast(`Subtask of ${name(b)}`);
+                    },
+                  },
+                  bGroup
+                    ? groupOf(a) !== bGroup && {
+                        label: `Move it to #${bGroup}`,
+                        icon: FolderInput,
+                        onPick: () => {
+                          close();
+                          joinGroup(a, bGroup);
+                        },
+                      }
+                    : {
+                        label: "Start a group with both",
+                        icon: Layers,
+                        onPick: () => {
+                          close();
+                          setNaming({ a: a.id, b: b.id, x: dropped.x, y: dropped.y, value: suggestTag(a, b) });
+                        },
+                      },
+                ].filter((o): o is Exclude<typeof o, false> => Boolean(o))}
+              />
+            );
+          })()}
+      </AnimatePresence>
     </div>
   );
 }
@@ -327,12 +392,19 @@ function Card({
   chunk,
   index,
   selected,
+  subtasks,
   onMenu,
+  onOpen,
+  onDone,
   onToggleItem,
 }: {
   chunk: Chunk;
   index: number;
   selected: boolean;
+  subtasks: Chunk[];
+  /** Opens a subtask's own card. */
+  onOpen: (id: string, e: React.MouseEvent) => void;
+  onDone: (id: string, done: boolean) => void;
   /** Opens the card's actions: from a click, a key press or its ⋯ button. */
   onMenu: OpenMenuEvent;
   onToggleItem: (index: number) => void;
@@ -412,12 +484,22 @@ function Card({
             {chunk.items.length > 6 && <li className="text-xs text-ink-400">+{chunk.items.length - 6} more</li>}
           </ul>
         )}
-        {(chunk.due_at || chunk.tags.length > 0) && (
+        {subtasks.length > 0 && (
+          <div className="mt-2.5">
+            <SubtaskList subtasks={subtasks} onToggle={onDone} onOpen={onOpen} max={6} size="sm" />
+          </div>
+        )}
+        {(chunk.due_at || chunk.tags.length > 0 || subtasks.length > 0) && (
           <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
             {chunk.due_at && (
               <span className="rounded-full bg-k-reminder/10 px-2 py-0.5 text-xs text-k-reminder" title={formatWhen(chunk.due_at)}>
                 ⏰ {relativeTime(chunk.due_at)}
                 {chunk.repeat && <span title={`Repeats ${chunk.repeat}`}> ↻</span>}
+              </span>
+            )}
+            {subtasks.length > 0 && (
+              <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-xs text-ink-300" title="Subtasks done">
+                {progressOf(subtasks).done}/{subtasks.length}
               </span>
             )}
             {chunk.tags.map((t) => (

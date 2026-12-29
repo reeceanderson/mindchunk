@@ -28,6 +28,7 @@ export const PATCH = withUser(async (user, req, { params }: Ctx) => {
   if (typeof b.title === "string") patch.title = b.title;
   if (b.description === null || typeof b.description === "string") patch.description = b.description === null ? null : b.description.trim();
   if (Array.isArray(b.images)) patch.images = b.images.map(String);
+  if (b.parent_id === null || (typeof b.parent_id === "string" && UUID.test(b.parent_id))) patch.parent_id = b.parent_id;
   if (b.url === null || b.url === "") patch.url = null;
   else if (typeof b.url === "string") {
     let u = b.url.trim();

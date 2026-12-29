@@ -15,6 +15,7 @@ import RepeatPicker, { repeatPatch } from "./RepeatPicker";
 import LinkPreview, { CardPictures } from "./LinkPreview";
 import Lightbox from "./Lightbox";
 import { imageUrl } from "./images";
+import SubtaskList, { ParentLine, progressOf, subtasksOf } from "./Subtasks";
 
 export type ActionsTarget = { id: string; x: number; y: number; nonce: number };
 
@@ -29,6 +30,8 @@ type Props = {
   onOpen: (id: string) => void;
   /** Show another capture in this same card (a connected one). */
   onShow: (id: string) => void;
+  /** Ticks a subtask off (or back on). */
+  onDone: (id: string, done: boolean) => void;
   onToast: (text: string) => void;
   /** Days a done capture waits in the archive. */
   archiveDays: number;
@@ -155,7 +158,9 @@ function Description({ chunk, onDescribe, phone }: { chunk: Chunk; onDescribe: (
   return null;
 }
 
-function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe, onDelete, onOpen, onShow, onToast, phone }: Props & { chunk: Chunk; phone: boolean }) {
+function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe, onDelete, onOpen, onShow, onDone, onToast, phone }: Props & { chunk: Chunk; phone: boolean }) {
+  const parent = chunk.parent_id ? chunks.find((c) => c.id === chunk.parent_id) : undefined;
+  const subtasks = subtasksOf(chunks, chunk.id);
   const meta = kindMeta(chunk.kind);
   const now = useNow();
   const groups = useMemo(() => groupTagsOf(chunks), [chunks]);
@@ -223,6 +228,11 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
             {relativeTime(chunk.created_at, now)} · via {chunk.source}
           </span>
         </div>
+        {parent && (
+          <div className="mt-2">
+            <ParentLine parent={parent} onOpen={(id) => onShow(id)} />
+          </div>
+        )}
         <h2 className={`mt-2 font-semibold leading-snug ${phone ? "text-xl" : "text-[17px]"} ${chunk.done ? "text-ink-400 line-through" : ""}`}>{chunk.title ?? chunk.raw}</h2>
         <Description chunk={chunk} onDescribe={onDescribe} phone={phone} />
       </header>
@@ -232,6 +242,16 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
           <div className="flex flex-col gap-2 px-1">
             <CardPictures images={chunk.images} onView={setViewing} strip />
             {chunk.url && <LinkPreview chunk={chunk} size={phone ? "lg" : "md"} />}
+          </div>
+        )}
+        {subtasks.length > 0 && (
+          <div>
+            <div className={label}>
+              Subtasks · {progressOf(subtasks).done}/{subtasks.length}
+            </div>
+            <div className="rounded-2xl bg-ink-800/80 px-2.5 py-2">
+              <SubtaskList subtasks={subtasks} onToggle={onDone} onOpen={(id) => onShow(id)} max={8} size={phone ? "lg" : "sm"} />
+            </div>
           </div>
         )}
         {/* At a glance: only the facts this capture has. */}

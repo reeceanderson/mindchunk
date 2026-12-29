@@ -19,6 +19,9 @@ import { nodeTypes } from "./nodes";
 import { kindMeta } from "./kinds";
 import type { OpenMenu } from "./ContextMenu";
 import { PHONE_QUERY } from "./useIsPhone";
+import { AnimatePresence } from "motion/react";
+import { CornerDownRight, Move } from "lucide-react";
+import DropChoice from "./DropChoice";
 
 type Props = {
   chunks: Chunk[];
@@ -31,6 +34,8 @@ type Props = {
   focus: { id: string; nonce: number } | null;
   onSelect: (id: string | null, focus?: boolean) => void;
   onMoveChunk: (id: string, pos: Placed) => void;
+  /** Makes a card a subtask of another (dropped onto it, then picked from the menu). */
+  onSubtask: (id: string, parentId: string) => void;
   onMenu: OpenMenu;
 };
 
@@ -79,7 +84,10 @@ function MapInner(props: Props) {
   const dragging = useRef(false);
   // A topic being dragged: where it started, and where each of its cards started.
   // Cards you placed by hand (pinned) are listed too, so they come along and get saved.
-  const dragStart = useRef<{ tag: string; x: number; y: number; members: Map<string, Placed>; pinned: Set<string> } | null>(null);
+  // What moves along with the node being dragged: a topic's cards, or a card's subtasks.
+  const dragStart = useRef<{ tag: string | null; x: number; y: number; members: Map<string, Placed>; pinned: Set<string> } | null>(null);
+  // A card dropped on another card, waiting for "make it a subtask" or "just move it here".
+  const [dropped, setDropped] = useState<{ id: string; target: string; x: number; y: number; title: string; targetTitle: string; settle: () => void } | null>(null);
 
   const layout = useMemo(() => layoutMap(chunks, tagOverrides), [chunks, tagOverrides]);
 
@@ -122,9 +130,11 @@ function MapInner(props: Props) {
       const active = c.id === selectedId;
       const dim = filtering && !matches(c);
       const color = kindMeta(c.kind).color;
+      const parent = layout.parentOf.get(c.id);
       out.push({
         id: `e:tag:${c.id}`,
-        source: `tag:${primaryTagOf(c)}`,
+        // A subtask hangs from its parent card; everything else from its topic.
+        source: parent ?? `tag:${primaryTagOf(c)}`,
         target: c.id,
         type: "straight",
         style: { stroke: color, strokeOpacity: dim ? 0.05 : active ? 0.8 : 0.28, strokeWidth: active ? 2 : 1.25 },
@@ -206,7 +216,7 @@ function MapInner(props: Props) {
         const members = new Map<string, Placed>();
         const pinned = new Set<string>();
         for (const c of chunks) {
-          if (primaryTagOf(c) !== tag) continue;
+          if (layout.primaryTag.get(c.id) !== tag) continue;
           const p = layout.chunkPos.get(c.id);
           if (!p) continue;
           members.set(c.id, p);
@@ -215,6 +225,19 @@ function MapInner(props: Props) {
         dragStart.current = { tag, x: node.position.x, y: node.position.y, members, pinned };
         // Show which cards are coming along.
         setNodes((ns) => ns.map((n) => (members.has(n.id) ? { ...n, data: { ...n.data, carried: true } } : n)));
+      } else if (node.type === "chunk") {
+        // A card's subtasks come along with it.
+        const members = new Map<string, Placed>();
+        const pinned = new Set<string>();
+        for (const c of chunks) {
+          if (layout.parentOf.get(c.id) !== node.id) continue;
+          const p = layout.chunkPos.get(c.id);
+          if (!p) continue;
+          members.set(c.id, p);
+          if (c.pos_x != null) pinned.add(c.id);
+        }
+        dragStart.current = { tag: null, x: node.position.x, y: node.position.y, members, pinned };
+        if (members.size) setNodes((ns) => ns.map((n) => (members.has(n.id) ? { ...n, data: { ...n.data, carried: true } } : n)));
       }
     },
     [chunks, layout, setNodes],
@@ -224,7 +247,7 @@ function MapInner(props: Props) {
   const onNodeDrag = useCallback(
     (_: unknown, node: Node) => {
       const s = dragStart.current;
-      if (node.type !== "tag" || !s) return;
+      if (!s || !s.members.size) return;
       const dx = node.position.x - s.x;
       const dy = node.position.y - s.y;
       setNodes((ns) =>
@@ -238,7 +261,7 @@ function MapInner(props: Props) {
   );
 
   const onNodeDragStop = useCallback(
-    (_: unknown, node: Node) => {
+    (e: MouseEvent | TouchEvent | React.MouseEvent, node: Node) => {
       dragging.current = false;
       const s = dragStart.current;
       dragStart.current = null;
@@ -270,18 +293,50 @@ function MapInner(props: Props) {
         setTagOverrides({ ...tagOverrides, [tag]: pos });
         api("/api/tags/positions", { method: "PUT", body: JSON.stringify({ tag, ...pos }) }).catch(() => {});
       } else if (node.type === "chunk") {
-        // Never leave a card on top of (or tucked under) another one: slide it to the
-        // nearest free spot.
+        const members = s?.members ?? new Map<string, Placed>();
         const all = flow.getNodes();
-        const off = freeOffset([boxOf(node)], all.filter((n) => n.id !== node.id).map(boxOf));
-        const spot = { x: node.position.x + off.x, y: node.position.y + off.y };
-        if (spot.x !== node.position.x || spot.y !== node.position.y) {
-          setNodes((ns) => ns.map((n) => (n.id === node.id ? { ...n, position: spot } : n)));
+        // Never leave a card (and its subtasks) on top of or tucked under another one:
+        // slide them to the nearest free spot together.
+        const settle = () => {
+          const nodes = flow.getNodes();
+          const self = nodes.find((n) => n.id === node.id) ?? node;
+          const group = nodes.filter((n) => n.id === node.id || members.has(n.id));
+          const off = freeOffset(group.map(boxOf), nodes.filter((n) => n.id !== node.id && !members.has(n.id)).map(boxOf));
+          const spot = { x: self.position.x + off.x, y: self.position.y + off.y };
+          const dx = spot.x - (s?.x ?? spot.x);
+          const dy = spot.y - (s?.y ?? spot.y);
+          setNodes((ns) =>
+            ns.map((n) => {
+              if (n.id === node.id) return { ...n, position: spot };
+              const p = members.get(n.id);
+              return p ? { ...n, position: { x: p.x + dx, y: p.y + dy }, data: { ...n.data, carried: false } } : n;
+            }),
+          );
+          onMoveChunk(node.id, spot);
+          for (const id of s?.pinned ?? []) {
+            const p = members.get(id)!;
+            onMoveChunk(id, { x: p.x + dx, y: p.y + dy });
+          }
+        };
+        // Let go right on top of another card: ask whether it should become its subtask.
+        const target = all.find((n) => {
+          if (n.type !== "chunk" || n.id === node.id || members.has(n.id) || layout.parentOf.get(n.id) === node.id) return false;
+          const b = boxOf(n);
+          return Math.abs(node.position.x - b.cx) < b.w / 2 && Math.abs(node.position.y - b.cy) < b.h / 2;
+        });
+        if (target) {
+          const point = "changedTouches" in e ? e.changedTouches[0] : (e as MouseEvent);
+          const title = (c: Node) => {
+            const ch = (c.data as { chunk?: Chunk }).chunk;
+            return (ch?.title ?? ch?.raw ?? "").slice(0, 40);
+          };
+          setDropped({ id: node.id, target: target.id, x: point?.clientX ?? 0, y: point?.clientY ?? 0, title: title(node), targetTitle: title(target), settle });
+          return;
         }
-        onMoveChunk(node.id, spot);
+        settle();
       }
     },
-    [tagOverrides, onMoveChunk, setNodes, flow],
+    [tagOverrides, onMoveChunk, setNodes, flow, layout],
   );
 
   return (
@@ -308,6 +363,38 @@ function MapInner(props: Props) {
     >
       <Background variant={BackgroundVariant.Dots} gap={28} size={1.2} color="#2a3044" />
       <Controls showInteractive={false} position="bottom-right" className="!mb-28 !mr-4 overflow-hidden rounded-xl border border-ink-700 max-md:!mb-52 max-md:!mr-3" />
+      <AnimatePresence>
+        {dropped && (
+          <DropChoice
+            key="drop"
+            x={dropped.x}
+            y={dropped.y}
+            title={`${dropped.title} →`}
+            onDismiss={() => {
+              dropped.settle();
+              setDropped(null);
+            }}
+            options={[
+              {
+                label: `Subtask of “${dropped.targetTitle}”`,
+                icon: CornerDownRight,
+                onPick: () => {
+                  setDropped(null);
+                  props.onSubtask(dropped.id, dropped.target);
+                },
+              },
+              {
+                label: "Just move it here",
+                icon: Move,
+                onPick: () => {
+                  dropped.settle();
+                  setDropped(null);
+                },
+              },
+            ]}
+          />
+        )}
+      </AnimatePresence>
     </ReactFlow>
   );
 }

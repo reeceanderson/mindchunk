@@ -86,6 +86,8 @@ create table if not exists files (
   created_at timestamptz not null default now()
 );
 create index if not exists files_chunk on files(chunk_id);
+-- Subtasks: a card can sit under one other card (one level deep).
+alter table chunks add column if not exists parent_id uuid references chunks(id) on delete set null;
 update chunks set done_at = now() where done and done_at is null;
 -- Captures from before sorted_by existed whose only tags are the rules' filler tags were rule-sorted.
 update chunks set sorted_by = 'rules' where sorted_by is null and status = 'ready'

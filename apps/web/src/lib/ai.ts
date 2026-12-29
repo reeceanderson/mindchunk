@@ -46,6 +46,8 @@ export type SortResult = {
   repeat: Repeat | null;
   items: { text: string; done: boolean }[];
   related: { id: string; reason: string }[];
+  /** A recent capture this one is a subtask (step, part) of. */
+  parent: string | null;
   by: "llm" | "rules";
 };
 
@@ -66,6 +68,7 @@ const LlmReply = z.object({
       z.array(z.object({ id: LooseString, reason: LooseString.optional() }).passthrough()),
     )
     .optional(),
+  parent: z.preprocess((v) => (v == null || v === "" ? null : String(v)), z.string().nullable()).optional(),
 });
 
 export function llmConfigured() {
@@ -86,7 +89,8 @@ Fields:
 - "when": for reminders, events, and tasks with a deadline, the time phrase copied EXACTLY from the capture, including any end time (e.g. "tomorrow at 3pm", "friday 2-4pm", "in 20 minutes", "next friday"). null otherwise.
 - "repeat": "daily", "weekly", "monthly" or "yearly" when the capture says it recurs ("every day", "each monday", "monthly", "every year", a birthday), else null. "when" then holds the first time, e.g. "every monday at 9am" → "when": "monday at 9am".
 - "items": for lists, each item as a short string. [] otherwise.
-- "related": up to 3 of the user's recent captures that are clearly about the same thing, as {"id": "...", "reason": "3-6 words"}. [] if none. Only use ids from the list given.`;
+- "related": up to 3 of the user's recent captures that are clearly about the same thing, as {"id": "...", "reason": "3-6 words"}. [] if none. Only use ids from the list given.
+- "parent": the id of ONE recent capture when this capture is a subtask, step or part of it: the person says so ("subtask of the trip plan", "step for the website redesign", "add to garage cleanout: sort the screws", "under kitchen reno: get quotes") or it is plainly one piece of a bigger task or project listed there. Then "title" names just this piece, without the parent's name. null otherwise; never guess. Only use ids from the list given.`;
 }
 
 function userPrompt(input: SortInput) {
@@ -316,6 +320,7 @@ export function sortWithRules(input: SortInput): SortResult {
     repeat: repeat?.repeat ?? null,
     items,
     related: [],
+    parent: null,
     by: "rules",
   };
 }
@@ -327,9 +332,44 @@ export function sortWithRules(input: SortInput): SortResult {
  */
 export async function sortCapture(input: SortInput): Promise<SortResult> {
   const lead = leadingTag(input.text);
-  const text = lead ? lead.rest || input.text : input.text;
+  let text = lead ? lead.rest || input.text : input.text;
+  // "subtask of X: …" / "add to X: …" names the parent outright: no need to ask the AI.
+  const named = findParent(text, input.recent);
+  if (named) text = named.rest;
   const sorted = withRepeat(await sortOnce({ ...input, text }), { ...input, text });
-  return { ...sorted, tags: lead ? cleanTags([lead.tag]) : [] };
+  return { ...sorted, tags: lead ? cleanTags([lead.tag]) : [], parent: named?.id ?? sorted.parent };
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * A parent named in the text, matched against recent captures by title:
+ * "subtask of trip plan: book the hotel", "book the hotel (step for trip plan)",
+ * "add to trip plan: book the hotel", "under trip plan: book the hotel".
+ */
+export function findParent(text: string, recent: { id: string; title: string }[]): { id: string; rest: string } | null {
+  const t = text.trim();
+  const patterns: [RegExp, number, number][] = [
+    [/^(?:a\s+)?(?:sub-?task|step|part)\s+(?:of|for)\s+(?:the\s+|my\s+)?([\s\S]+?)\s*[:–—-]\s+([\s\S]+)$/i, 1, 2],
+    [/^(?:add(?:\s+this)?\s+to|under)\s+(?:the\s+|my\s+)?([\s\S]+?)\s*:\s*([\s\S]+)$/i, 1, 2],
+    [/^([\s\S]+?)[\s,(]+(?:as\s+a\s+)?(?:sub-?task|step|part)\s+(?:of|for)\s+(?:the\s+|my\s+)?([\s\S]+?)\)?\s*$/i, 2, 1],
+  ];
+  for (const [re, nameAt, restAt] of patterns) {
+    const m = t.match(re);
+    if (!m) continue;
+    const name = norm(m[nameAt]);
+    if (name.length < 3) continue;
+    let best: { id: string; score: number } | null = null;
+    for (const r of recent) {
+      const title = norm(r.title);
+      if (!title) continue;
+      // The name you gave has to be most of the title ("lisbon trip" for "Plan the Lisbon trip"), not one word of it.
+      const score = title === name ? 3 : title.includes(name) && name.length >= title.length * 0.5 ? 2 : name.includes(title) && title.length >= 4 ? 1 : 0;
+      if (score && (!best || score > best.score)) best = { id: r.id, score };
+    }
+    if (best) return { id: best.id, rest: m[restAt].trim() };
+  }
+  return null;
 }
 
 /**
@@ -436,6 +476,7 @@ async function sortOnce(input: SortInput): Promise<SortResult> {
         .filter((r) => recentIds.has(r.id))
         .slice(0, 3)
         .map((r) => ({ id: r.id, reason: (r.reason ?? "").slice(0, 60) })),
+      parent: parsed.parent && recentIds.has(parsed.parent) ? parsed.parent : null,
       by: "llm",
     };
   } catch (err) {
