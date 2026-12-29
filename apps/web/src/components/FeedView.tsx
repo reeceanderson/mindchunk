@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, CornerDownRight, FolderInput, Layers, Loader2, MoreHorizontal } from "lucide-react";
 import DropChoice from "./DropChoice";
-import SubtaskList, { progressOf, subtasksOf } from "./Subtasks";
+import { MiniCards, progressOf, subtasksOf } from "./Subtasks";
 import LinkPreview, { CardPictures } from "./LinkPreview";
 import type { Chunk } from "./useChunks";
 import type { OpenMenu } from "./ContextMenu";
@@ -486,7 +486,7 @@ function Card({
         )}
         {subtasks.length > 0 && (
           <div className="mt-2.5">
-            <SubtaskList subtasks={subtasks} onToggle={onDone} onOpen={onOpen} max={6} size="sm" />
+            <MiniCards subtasks={subtasks} onToggle={onDone} onOpen={onOpen} onMore={(e) => onMenu(e)} />
           </div>
         )}
         {(chunk.due_at || chunk.tags.length > 0 || subtasks.length > 0) && (

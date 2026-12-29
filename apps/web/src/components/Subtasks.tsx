@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CornerDownRight, Plus, X } from "lucide-react";
+import { Check, CornerDownRight, Image as ImageIcon, Link2, ListChecks, Plus, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
+import { domainOf, formatWhen, kindMeta, relativeTime } from "./kinds";
 
 /** A card's subtasks, oldest first (done ones included: they show ticked until archived away). */
 export function subtasksOf(all: Chunk[], id: string): Chunk[] {
@@ -98,6 +99,120 @@ export default function SubtaskList({
             className={`h-8 flex-1 bg-transparent outline-none placeholder:text-ink-600 ${font}`}
           />
         </form>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Subtasks as small cards inside their parent's card in the feed: kind, title, a few
+ * facts, and a tick to mark them done. Clicking one opens its own actions card.
+ */
+export function MiniCards({
+  subtasks,
+  onToggle,
+  onOpen,
+  onMore,
+  max = 4,
+}: {
+  subtasks: Chunk[];
+  onToggle: (id: string, done: boolean) => void;
+  onOpen: (id: string, e: React.MouseEvent) => void;
+  /** Opens the parent, where every subtask is listed. */
+  onMore: (e: React.MouseEvent) => void;
+  max?: number;
+}) {
+  const shown = subtasks.slice(0, max);
+  return (
+    <div className="space-y-1.5" onKeyDown={(e) => e.stopPropagation()}>
+      {shown.map((s) => {
+        const meta = kindMeta(s.kind);
+        const title = s.title ?? s.raw;
+        const items = s.items.length ? `${s.items.filter((i) => i.done).length}/${s.items.length}` : null;
+        return (
+          <div
+            key={s.id}
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen(s.id, e);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                e.stopPropagation();
+                // From the keyboard the card opens under the mini card, not at a pointer.
+                onOpen(s.id, { clientX: 0, clientY: 0, preventDefault: () => {}, type: "click", currentTarget: e.currentTarget } as unknown as React.MouseEvent);
+              }
+            }}
+            className={`group/mini relative rounded-xl border border-white/[0.07] bg-ink-900/70 py-2 pl-3 pr-2 transition hover:border-white/20 hover:bg-ink-900 ${s.done ? "opacity-60" : ""}`}
+            style={{ boxShadow: `inset 2px 0 0 ${meta.color}` }}
+          >
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider" style={{ color: meta.color }}>
+                  <meta.icon className="size-2.5" />
+                  {meta.label}
+                  <span className="ml-1 truncate normal-case tracking-normal text-ink-600">{relativeTime(s.created_at)}</span>
+                </div>
+                <div className={`mt-0.5 line-clamp-2 text-[13px] font-medium leading-snug ${s.done ? "text-ink-400 line-through" : "text-ink-100"}`}>{title}</div>
+                {(s.due_at || items || s.url || s.images.length > 0) && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    {s.due_at && (
+                      <span className="rounded-full bg-k-reminder/10 px-1.5 py-px text-k-reminder" title={formatWhen(s.due_at)}>
+                        ⏰ {relativeTime(s.due_at)}
+                      </span>
+                    )}
+                    {items && (
+                      <span className="flex items-center gap-1 text-ink-400">
+                        <ListChecks className="size-3" />
+                        {items}
+                      </span>
+                    )}
+                    {s.url && (
+                      <span className="flex min-w-0 items-center gap-1 text-k-link">
+                        <Link2 className="size-3 shrink-0" />
+                        <span className="truncate">{domainOf(s.url)}</span>
+                      </span>
+                    )}
+                    {s.images.length > 0 && (
+                      <span className="flex items-center gap-1 text-ink-400">
+                        <ImageIcon className="size-3" />
+                        {s.images.length}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={s.done}
+                aria-label={s.done ? `Mark "${title}" not done` : `Mark "${title}" done`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggle(s.id, !s.done);
+                }}
+                className={`grid size-5 shrink-0 place-items-center rounded-full border transition max-md:size-7 ${s.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600 text-transparent hover:border-k-task hover:text-k-task"}`}
+              >
+                <Check className="size-3" strokeWidth={3} />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      {subtasks.length > max && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMore(e);
+          }}
+          className="w-full rounded-xl border border-dashed border-white/10 py-1.5 text-xs text-ink-400 transition hover:border-white/25 hover:text-ink-100"
+        >
+          +{subtasks.length - max} more subtask{subtasks.length - max === 1 ? "" : "s"}
+        </button>
       )}
     </div>
   );
