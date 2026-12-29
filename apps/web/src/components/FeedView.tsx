@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, CornerDownRight, FolderInput, Layers, Loader2, MoreHorizontal } from "lucide-react";
 import DropChoice from "./DropChoice";
@@ -388,6 +388,75 @@ function NameGroup({ naming, onChange, onDone }: { naming: Naming; onChange: (n:
   );
 }
 
+/** The most a card's content grows to fill a row made tall by its neighbour. */
+const MAX_FILL = 1.5;
+/** …and how much more its title can grow on top of that when there is still room. */
+const MAX_TITLE = 1.6;
+
+/**
+ * Grows a card's content (text, pictures, subtasks, all of it) to use the empty space left
+ * when a taller neighbour stretches the row: the largest zoom that still fits the height
+ * the row already has. The tallest card in a row always stays as it is, so this never
+ * makes a row taller.
+ */
+function useFill(key: unknown) {
+  const card = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = card.current;
+    const inner = content.current;
+    if (!el || !inner) return;
+    const fit = () => {
+      // Measure the content at its own height, not stretched to the card's.
+      inner.style.flex = "none";
+      inner.style.zoom = "1";
+      inner.style.setProperty("--title", "1");
+      const room = el.offsetHeight;
+      const fits = (z: number) => {
+        inner.style.zoom = String(z);
+        return inner.offsetHeight <= room;
+      };
+      let lo = 1;
+      // Already about as tall as the row (or alone in it): nothing to fill.
+      if (inner.offsetHeight < room - 24) {
+        let hi = MAX_FILL;
+        if (fits(hi)) lo = hi;
+        else
+          for (let i = 0; i < 6; i++) {
+            const mid = (lo + hi) / 2;
+            if (fits(mid)) lo = mid;
+            else hi = mid;
+          }
+      }
+      inner.style.zoom = String(Math.floor(lo * 100) / 100);
+      // Still room at full zoom (a card that's little more than a title): the title grows more.
+      let t = 1;
+      if (lo === MAX_FILL && inner.offsetHeight < room - 24) {
+        const fitsTitle = (x: number) => {
+          inner.style.setProperty("--title", String(x));
+          return inner.offsetHeight <= room;
+        };
+        let hi = MAX_TITLE;
+        if (fitsTitle(hi)) t = hi;
+        else
+          for (let i = 0; i < 6; i++) {
+            const mid = (t + hi) / 2;
+            if (fitsTitle(mid)) t = mid;
+            else hi = mid;
+          }
+      }
+      inner.style.setProperty("--title", String(Math.floor(t * 100) / 100));
+      inner.style.flex = "";
+    };
+    fit();
+    // Our own zoom never changes the card's size, so only a new row height or width lands here.
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [key]);
+  return [card, content] as const;
+}
+
 function Card({
   chunk,
   index,
@@ -411,8 +480,10 @@ function Card({
 }) {
   const meta = kindMeta(chunk.kind);
   const processing = chunk.status === "processing";
+  const [cardRef, contentRef] = useFill(`${chunk.title}|${chunk.raw}|${chunk.url}|${chunk.due_at}|${chunk.items.length}|${chunk.images.length}|${subtasks.map((s) => s.id + s.done).join()}`);
   return (
     <motion.div
+      ref={cardRef}
       layout
       role="button"
       tabIndex={0}
@@ -432,7 +503,7 @@ function Card({
         selected ? "border-white/30" : "border-white/[0.06] hover:border-white/15"
       }`}
     >
-      <div className="flex flex-1 flex-col p-4">
+      <div ref={contentRef} className="flex flex-1 flex-col p-4">
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
           {processing ? <Loader2 className="size-3 animate-spin" /> : <meta.icon className="size-3" />}
           {processing ? <span className="shimmer-text normal-case tracking-normal">sorting…</span> : meta.label}
@@ -449,7 +520,7 @@ function Card({
             <MoreHorizontal className="size-4" />
           </button>
         </div>
-        <div className={`font-medium leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
+        <div style={{ fontSize: "calc(var(--title, 1) * 1rem)" }} className={`font-medium leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
         {chunk.images.length > 0 && (
           <div className="mt-2.5">
             <CardPictures images={chunk.images} />
