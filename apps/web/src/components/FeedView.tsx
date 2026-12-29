@@ -393,12 +393,63 @@ const MAX_FILL = 1.5;
 /** …and how much more its title can grow on top of that when there is still room. */
 const MAX_TITLE = 1.6;
 
+type Fillable = { card: HTMLElement; inner: HTMLElement; on: boolean };
+/** Every card in the feed, so all of them are re-fitted together from their normal size. */
+const fillables = new Set<Fillable>();
+let refitQueued = false;
+let watcher: ResizeObserver | null = null;
+
+/** Fits one growing card into the height its row has. Expects every card back at normal size. */
+function fitOne({ card, inner }: Fillable) {
+  // Measure the content at its own height, not stretched to the card's.
+  inner.style.flex = "none";
+  const room = card.offsetHeight;
+  const search = (max: number, set: (x: number) => void) => {
+    const fits = (x: number) => (set(x), inner.offsetHeight <= room);
+    let lo = 1;
+    let hi = max;
+    if (fits(hi)) lo = hi;
+    else
+      for (let i = 0; i < 6; i++) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid;
+        else hi = mid;
+      }
+    lo = Math.floor(lo * 100) / 100;
+    set(lo);
+    return lo;
+  };
+  // Already about as tall as the row (or alone in it): nothing to fill.
+  if (inner.offsetHeight < room - 24) {
+    const z = search(MAX_FILL, (x) => (inner.style.zoom = String(x)));
+    // Still room at full zoom: the title grows more.
+    if (z === MAX_FILL && inner.offsetHeight < room - 24) search(MAX_TITLE, (x) => inner.style.setProperty("--title", String(x)));
+  }
+  inner.style.flex = "";
+}
+
 /**
- * Grows a card's content (text, pictures, subtasks, all of it) to use the empty space left
- * when a taller neighbour stretches the row: the largest zoom that still fits the height
- * the row already has. The tallest card in a row always stays as it is, so this never
- * makes a row taller. Only cards with nothing but a title (and tags or a time) grow: one
- * with pictures, a link, a checklist or subtasks keeps its normal size.
+ * Puts every card back to its normal size first, so the rows take the height their real
+ * content needs, then grows the cards that may grow into what's left. Starting from normal
+ * size each time is what keeps a grown card from holding its row taller than it has to be.
+ */
+function refitAll() {
+  if (refitQueued) return;
+  refitQueued = true;
+  requestAnimationFrame(() => {
+    refitQueued = false;
+    for (const f of fillables) {
+      f.inner.style.zoom = "";
+      f.inner.style.removeProperty("--title");
+    }
+    for (const f of fillables) if (f.on && f.card.isConnected) fitOne(f);
+  });
+}
+
+/**
+ * Grows a card's content (text and all) to use the empty space left when a taller
+ * neighbour stretches the row. Only cards with nothing but a title (and tags or a time)
+ * grow: one with pictures, a link, a checklist or subtasks keeps its normal size.
  */
 function useFill(key: unknown, on: boolean) {
   const card = useRef<HTMLDivElement>(null);
@@ -407,58 +458,21 @@ function useFill(key: unknown, on: boolean) {
     const el = card.current;
     const inner = content.current;
     if (!el || !inner) return;
-    if (!on) {
+    const f: Fillable = { card: el, inner, on };
+    fillables.add(f);
+    watcher ??= new ResizeObserver(refitAll);
+    // The parts of a card keep their own height (only the card is stretched), so these
+    // change only when its content really does: a picture loading, an edit, a new width.
+    const parts = [...inner.children];
+    for (const p of parts) watcher.observe(p);
+    refitAll();
+    return () => {
+      fillables.delete(f);
+      for (const p of parts) watcher?.unobserve(p);
       inner.style.zoom = "";
       inner.style.removeProperty("--title");
-      return;
-    }
-    const fit = () => {
-      // Measure the content at its own height, not stretched to the card's.
-      inner.style.flex = "none";
-      inner.style.zoom = "1";
-      inner.style.setProperty("--title", "1");
-      const room = el.offsetHeight;
-      const fits = (z: number) => {
-        inner.style.zoom = String(z);
-        return inner.offsetHeight <= room;
-      };
-      let lo = 1;
-      // Already about as tall as the row (or alone in it): nothing to fill.
-      if (inner.offsetHeight < room - 24) {
-        let hi = MAX_FILL;
-        if (fits(hi)) lo = hi;
-        else
-          for (let i = 0; i < 6; i++) {
-            const mid = (lo + hi) / 2;
-            if (fits(mid)) lo = mid;
-            else hi = mid;
-          }
-      }
-      inner.style.zoom = String(Math.floor(lo * 100) / 100);
-      // Still room at full zoom (a card that's little more than a title): the title grows more.
-      let t = 1;
-      if (lo === MAX_FILL && inner.offsetHeight < room - 24) {
-        const fitsTitle = (x: number) => {
-          inner.style.setProperty("--title", String(x));
-          return inner.offsetHeight <= room;
-        };
-        let hi = MAX_TITLE;
-        if (fitsTitle(hi)) t = hi;
-        else
-          for (let i = 0; i < 6; i++) {
-            const mid = (t + hi) / 2;
-            if (fitsTitle(mid)) t = mid;
-            else hi = mid;
-          }
-      }
-      inner.style.setProperty("--title", String(Math.floor(t * 100) / 100));
-      inner.style.flex = "";
+      refitAll();
     };
-    fit();
-    // Our own zoom never changes the card's size, so only a new row height or width lands here.
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
   }, [key, on]);
   return [card, content] as const;
 }
