@@ -139,7 +139,7 @@ export default function DetailPanel(p: Props) {
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: 40, scale: 0.98 }}
           transition={{ type: "spring", stiffness: 320, damping: 32 }}
-          className="glass pointer-events-auto absolute right-4 top-4 z-20 flex max-h-[calc(100%-8rem)] w-[360px] flex-col rounded-3xl"
+          className="glass pointer-events-auto absolute right-4 top-4 z-20 flex max-h-[calc(100%-8rem)] w-[360px] flex-col rounded-3xl bg-ink-850! shadow-2xl shadow-black/50"
         >
           <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}:${p.chunk.description}`} {...p} chunk={p.chunk} phone={false} />
         </motion.aside>
@@ -179,32 +179,18 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
 
   const processing = chunk.status === "processing";
   const save = (patch: Partial<Chunk> & { resort?: boolean }) => onUpdate(chunk.id, patch).catch(() => {});
+  const box = `w-full rounded-xl border border-ink-700 bg-ink-900/70 px-3 text-ink-100 outline-none transition placeholder:text-ink-600 hover:border-ink-600 focus:border-accent/60 ${phone ? "text-base" : "text-sm"}`;
 
   return (
     <>
-      <div className={`flex items-start gap-2 p-4 pb-2 ${phone ? "pt-1" : ""}`}>
-        <div className="flex-1">
-          <div className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
+      <div className={`flex items-center gap-2 p-4 pb-3 ${phone ? "pt-1" : ""}`}>
+        <div className="min-w-0 flex-1">
+          <h3 className={`font-semibold tracking-tight ${phone ? "text-lg" : "text-[15px]"}`}>Edit card</h3>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
             <meta.icon className="size-3" />
             {processing ? <span className="shimmer-text normal-case tracking-normal">sorting…</span> : meta.label}
-            <span className="normal-case tracking-normal text-ink-600">· {relativeTime(chunk.created_at)} via {chunk.source}</span>
+            <span className="truncate normal-case tracking-normal text-ink-600">· {relativeTime(chunk.created_at)} via {chunk.source}</span>
           </div>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => title.trim() && title !== chunk.title && save({ title: title.trim() })}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-            className={`w-full bg-transparent font-semibold leading-tight tracking-tight outline-none ${phone ? "text-[22px]!" : "text-lg"}`}
-            placeholder="Untitled"
-          />
-          <AutoText
-            value={desc}
-            onChange={setDesc}
-            onBlur={() => desc.trim() !== (chunk.description ?? "") && save({ description: desc.trim() })}
-            placeholder={processing || chunk.description === null ? "Writing a description…" : "Add a description"}
-            className={`mt-1 w-full resize-none bg-transparent leading-snug text-ink-300 outline-none placeholder:text-ink-600 ${phone ? "text-[15px]" : "text-[13px]"}`}
-            aria-label="Description"
-          />
         </div>
         <button
           onClick={onClose}
@@ -221,7 +207,27 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
             Sorted by simple rules because the AI didn&apos;t answer. It&apos;s re-sorted by AI on its own once the AI endpoint works, unless you edit it first.
           </p>
         )}
-        {chunk.summary && <p className="text-sm text-ink-300">{chunk.summary}</p>}
+        {/* What the card shows. Edits here are kept as typed; the AI doesn't rewrite them. */}
+        <Field label="Title">
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => title.trim() && title !== chunk.title && save({ title: title.trim() })}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            className={`${box} h-10 font-semibold`}
+            placeholder="Untitled"
+          />
+        </Field>
+        <Field label="Description">
+          <AutoText
+            value={desc}
+            onChange={setDesc}
+            onBlur={() => desc.trim() !== (chunk.description ?? "") && save({ description: desc.trim() })}
+            placeholder={processing || chunk.description === null ? "Writing a description…" : "Add a description (shown under the title)"}
+            className={`${box} min-h-16 resize-none py-2.5 leading-snug`}
+            aria-label="Description"
+          />
+        </Field>
 
         {chunk.url && <LinkPreview chunk={chunk} size="lg" />}
 
