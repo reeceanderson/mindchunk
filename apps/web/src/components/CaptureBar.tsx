@@ -276,7 +276,6 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
               </div>
             )}
           </div>
-          <kbd className="mb-3 hidden rounded-md border border-ink-700 px-1.5 py-0.5 font-mono text-[10px] text-ink-400 md:block">⌘K</kbd>
           <motion.button
             whileTap={{ scale: 0.9 }}
             onClick={submit}
