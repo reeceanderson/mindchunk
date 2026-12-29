@@ -283,7 +283,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
               whileTap={{ scale: 0.88 }}
               onClick={submit}
               disabled={(!text.trim() && !ready.length) || busy || uploading}
-              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-[#a397ff] to-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_-8px_rgba(139,123,255,0.9)] transition enabled:hover:brightness-110 disabled:from-ink-700 disabled:to-ink-700 disabled:text-ink-400 disabled:shadow-none max-md:rounded-full"
+              className="grid size-11 shrink-0 place-items-center bg-accent text-black transition-none enabled:hover:bg-white disabled:bg-ink-700 disabled:text-ink-400"
               aria-label="Save"
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-[18px]" />}

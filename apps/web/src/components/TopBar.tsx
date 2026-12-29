@@ -93,15 +93,12 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
         className="glass-strong fixed inset-x-4 z-30 flex items-center gap-2 px-2.5 max-md:hidden"
       >
         <motion.div style={{ scale: logo }} className="flex shrink-0 items-center gap-2.5 pl-1.5 pr-2">
-          <div className="relative grid size-7 place-items-center">
-            <span className="absolute inset-0 animate-breathe rounded-full bg-accent/50 blur-md" />
-            <span className="relative size-3 rounded-full bg-gradient-to-br from-white to-accent shadow-[0_0_12px_rgba(139,123,255,0.9)]" />
-          </div>
-          <span className="font-semibold tracking-tight max-lg:hidden">Mindchunk</span>
+          <span className="size-4 bg-accent" />
+          <span className="text-sm font-bold uppercase tracking-[0.08em] max-lg:hidden">Mindchunk</span>
         </motion.div>
 
         {/* Views on a sliding glass pill (Forge UI animated tabs / UI Lora glass nav). */}
-        <nav aria-label="Views" className="relative flex rounded-full border border-white/[0.07] bg-black/20 p-1">
+        <nav aria-label="Views" className="relative flex border border-white/40 p-0.5">
           {VIEWS.map(({ v, label, icon: Icon }) => {
             const on = p.view === v;
             return (
@@ -109,13 +106,13 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
                 key={v}
                 onClick={() => p.onView(v)}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${on ? "text-white" : "text-ink-300 hover:text-ink-100"}`}
+                className={`relative flex h-9 items-center gap-1.5 px-4 text-xs font-bold uppercase tracking-[0.08em] transition-colors ${on ? "text-black" : "text-ink-300 hover:text-ink-100"}`}
               >
                 {on && (
                   <motion.span
                     layoutId="view-glass"
-                    className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_18px_-6px_rgba(139,123,255,0.6)] backdrop-blur-md"
-                    transition={{ type: "spring", bounce: 0.25, duration: 0.55 }}
+                    className="absolute inset-0 bg-white"
+                    transition={{ type: "spring", stiffness: 700, damping: 45 }}
                   />
                 )}
                 <Icon className="relative z-10 size-4" />
@@ -176,6 +173,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
           }`}
         >
           {kindMeta ? <kindMeta.icon className="size-4" style={{ color: kindMeta.color }} /> : <SlidersHorizontal className="size-4" />}
+          {/* utilitarian: plain label, uppercase */}
           <span className="max-lg:hidden">{kindMeta ? kindMeta.plural : "All kinds"}</span>
           <ChevronDown className={`size-3.5 text-ink-400 transition-transform ${menu?.which === "kinds" ? "rotate-180" : ""}`} />
         </button>

@@ -7,7 +7,6 @@ import { useChunks, api, type Chunk } from "./useChunks";
 import MindMap from "./MindMap";
 import CaptureBar from "./CaptureBar";
 import TopBar from "./TopBar";
-import { AmbientBackground } from "./fx";
 import PhoneBar from "./PhoneBar";
 import { saveView, type View } from "./views";
 import DetailPanel from "./DetailPanel";
@@ -143,7 +142,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
 
   return (
     <main className="app-backdrop relative h-full w-full overflow-hidden">
-      <AmbientBackground />
       <AnimatePresence mode="wait">
         {view === "map" ? (
           <motion.div key="map" className="absolute inset-0" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>

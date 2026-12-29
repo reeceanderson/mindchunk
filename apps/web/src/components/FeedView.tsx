@@ -399,9 +399,9 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
             lifted
               ? "scale-[0.97] opacity-25 [filter:saturate(0)]"
               : nestOn === c.id
-                ? "scale-[1.03] ring-2 ring-accent/70 ring-offset-2 ring-offset-transparent"
+                ? "outline outline-2 outline-offset-2 outline-accent"
                 : staged
-                  ? "scale-[0.985] opacity-40 [filter:blur(1.5px)_saturate(0.6)]"
+                  ? "opacity-30"
                   : dim
                     ? "opacity-35 grayscale hover:opacity-80 hover:grayscale-0"
                     : menuId === c.id
@@ -425,7 +425,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
     );
   };
 
-  const chip = "flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 h-9 text-sm transition backdrop-blur-xl max-md:h-10";
+  const chip = "flex shrink-0 items-center gap-1.5 border px-3 h-8 text-xs font-bold uppercase tracking-[0.06em] bg-black transition-none max-md:h-10";
 
   return (
     <div className="absolute inset-0">
@@ -448,9 +448,9 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
                   exit={{ opacity: 0 }}
                   className="col-span-full flex items-center gap-3 pt-4 text-xs text-ink-400"
                 >
-                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-white/15" />
-                  Not in {activeName}
-                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-white/15" />
+                  <span className="h-px flex-1 bg-white/40" />
+                  <span className="font-bold uppercase tracking-[0.1em]">Not in {activeName}</span>
+                  <span className="h-px flex-1 bg-white/40" />
                 </motion.div>
               )}
               {rest.map((x, i) => card(x, front.length + i, true))}
@@ -470,9 +470,9 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
               role="tab"
               aria-selected={!active}
               onClick={() => setFocus(null)}
-              className={`${chip} ${!active ? "border-white/25 bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]" : "border-white/10 bg-ink-900/40 text-ink-300 hover:border-white/20 hover:text-ink-100"}`}
+              className={`${chip} ${!active ? "border-white !bg-white text-black" : "border-white/30 text-ink-300 hover:border-white hover:text-ink-100"}`}
             >
-              All <span className="text-xs text-ink-400">{ordered.length}</span>
+              All <span className={`text-[11px] ${!active ? "text-black/60" : "text-ink-400"}`}>{ordered.length}</span>
             </button>
             {groups.map((g) => {
               const tag = g.tag;
@@ -490,29 +490,30 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
                   animate={{ scale: hot ? 1.1 : 1, y: hot ? -2 : 0 }}
                   transition={{ type: "spring", stiffness: 500, damping: 26 }}
                   className={`${chip} ${accepts && !hot ? "ring-1 ring-white/25" : ""}`}
+                  // Picked (or about to take a drop): filled solid in the group's colour, black text.
                   style={
                     tag
                       ? {
-                          color: tagColor(tag, on || hot ? 1 : 0.9),
-                          borderColor: tagColor(tag, on || hot ? 0.75 : 0.28),
-                          background: `linear-gradient(180deg, ${tagColor(tag, on || hot ? 0.28 : 0.1)}, ${tagColor(tag, on || hot ? 0.14 : 0.04)})`,
-                          boxShadow: on || hot ? `0 6px 20px -8px ${tagColor(tag, 0.8)}, inset 0 1px 0 rgba(255,255,255,0.15)` : undefined,
+                          color: on || hot ? "#000" : tagColor(tag),
+                          borderColor: tagColor(tag),
+                          background: on || hot ? tagColor(tag) : "#000",
+                          boxShadow: hot ? "3px 3px 0 #fff" : undefined,
                         }
                       : {
-                          color: on ? "#eceef7" : "#9aa1ba",
-                          borderColor: on || hot ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.1)",
-                          background: on || hot ? "rgba(255,255,255,0.12)" : "rgba(12,14,20,0.4)",
+                          color: on || hot ? "#000" : "#b4b4b4",
+                          borderColor: on || hot ? "#fff" : "rgba(255,255,255,0.3)",
+                          background: on || hot ? "#fff" : "#000",
                         }
                   }
                 >
                   {tag ? (
                     <>
-                      <span className="size-1.5 rounded-full" style={{ background: tagColor(tag), boxShadow: `0 0 8px ${tagColor(tag, 0.8)}` }} />#{tag}
+                      #{tag}
                     </>
                   ) : (
                     "No group"
                   )}
-                  <span className="text-xs opacity-70">{g.chunks.length}</span>
+                  <span className="text-[11px] opacity-60">{g.chunks.length}</span>
                 </motion.button>
               );
             })}
@@ -535,9 +536,9 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
         createPortal(
           <motion.div
             initial={{ scale: 1, rotate: 0 }}
-            animate={{ scale: drag.over ? 0.9 : 1.05, rotate: drag.over ? 0 : -1.5 }}
-            transition={{ type: "spring", stiffness: 420, damping: 26 }}
-            className="pointer-events-none fixed left-0 top-0 z-[70] rounded-[20px] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.12)]"
+            animate={{ scale: drag.over ? 0.9 : 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 700, damping: 40 }}
+            className="pointer-events-none fixed left-0 top-0 z-[70] outline outline-2 outline-white shadow-[10px_10px_0_var(--color-accent)]"
             style={{ width: drag.w, height: drag.h, x: drag.x - drag.dx, y: drag.y - drag.dy, transformOrigin: `${drag.dx}px ${drag.dy}px` }}
           >
             <Card
@@ -804,10 +805,8 @@ function Card({
       onClick={onMenu}
       className={`glass-card group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[20px] text-left ${selected ? "!border-white/30" : ""}`}
     >
-      {/* Light catching the top edge of the glass. */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
       {processing && <BorderBeam size={90} duration={3} from={meta.color} to="#ffffff" />}
-      {group && <div aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: `linear-gradient(90deg, ${tagColor(group, 0.9)}, ${tagColor(group, 0.25)})` }} />}
+      {group && <div aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: tagColor(group) }} />}
       <div ref={contentRef} className="flex flex-1 flex-col p-4">
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
           {processing ? <Loader2 className="size-3 animate-spin" /> : <meta.icon className="size-3" />}
@@ -825,7 +824,7 @@ function Card({
             <MoreHorizontal className="size-4" />
           </button>
         </div>
-        <div style={{ fontSize: "calc(var(--title, 1) * 1rem)" }} className={`font-medium leading-snug text-ink-100 [overflow-wrap:anywhere] ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
+        <div style={{ fontSize: "calc(var(--title, 1) * 1rem)" }} className={`font-bold leading-snug tracking-tight text-ink-100 [overflow-wrap:anywhere] ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
         {chunk.images.length > 0 && (
           <div className="mt-2.5">
             <CardPictures images={chunk.images} />

@@ -2,22 +2,25 @@
 @import "@xyflow/react/dist/base.css";
 
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Brutalist-utilitarian: one monospace face for everything. */
+  --font-sans: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --color-ink-950: #07080c;
-  --color-ink-900: #0c0e14;
-  --color-ink-850: #11141c;
-  --color-ink-800: #161a24;
-  --color-ink-700: #222736;
-  --color-ink-600: #31384b;
-  --color-ink-400: #6b7390;
-  --color-ink-300: #9aa1ba;
-  --color-ink-200: #c9cde0;
-  --color-ink-100: #eceef7;
+  /* Neutral greys, no tint; pure white for text. */
+  --color-ink-950: #000000;
+  --color-ink-900: #0a0a0a;
+  --color-ink-850: #0f0f0f;
+  --color-ink-800: #161616;
+  --color-ink-700: #2a2a2a;
+  --color-ink-600: #444444;
+  --color-ink-400: #8a8a8a;
+  --color-ink-300: #b4b4b4;
+  --color-ink-200: #dcdcdc;
+  --color-ink-100: #ffffff;
 
-  --color-accent: #8b7bff;
-  --color-accent-soft: #8b7bff33;
+  /* Signal orange: the one loud colour. */
+  --color-accent: #ff5a1f;
+  --color-accent-soft: #ff5a1f40;
 
   --color-k-note: #7dd3fc;
   --color-k-reminder: #fbbf24;
@@ -242,4 +245,84 @@ html, body {
 }
 @keyframes toast-sweep {
   to { transform: translateX(100%); }
+}
+
+
+/* ======================================================================================
+   Brutalist-utilitarian skin. Same layout and behaviour as the glass redesign; every
+   surface is flat, square, bordered and high-contrast. No blur, no glow, no gradients.
+   ====================================================================================== */
+
+/* Square everything. */
+*, *::before, *::after {
+  border-radius: 0 !important;
+}
+
+html, body {
+  letter-spacing: -0.01em;
+}
+
+/* A fine utility grid instead of drifting colour. */
+.app-backdrop {
+  background-color: #000;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.glass,
+.glass-strong,
+.glass-menu {
+  background: #0a0a0a;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid #ffffff;
+  box-shadow: 4px 4px 0 #000;
+}
+.glass-strong {
+  border-width: 2px;
+}
+.glass-menu {
+  box-shadow: 6px 6px 0 var(--color-accent);
+}
+
+/* A card: a bordered box that steps up and casts a hard shadow when you point at it. */
+.glass-card {
+  background: #0a0a0a;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid #3a3a3a;
+  box-shadow: none;
+  transition: box-shadow 120ms steps(2), border-color 120ms steps(2), transform 120ms steps(2);
+}
+.glass-card:hover {
+  border-color: #ffffff;
+  box-shadow: 5px 5px 0 var(--color-accent);
+}
+
+.scroll-thin {
+  scrollbar-color: #ffffff #000;
+}
+
+/* The feed cuts off hard under the chips: a ruled line, not a fade. */
+.feed-mask {
+  mask-image: linear-gradient(to bottom, transparent 0, transparent var(--mask-top, 100px), #000 calc(var(--mask-top, 100px) + 2px), #000 calc(100% - 90px), transparent calc(100% - 89px));
+}
+@media (max-width: 767px) {
+  .feed-mask {
+    mask-image: linear-gradient(to bottom, transparent 0, transparent calc(var(--bar-h, 170px) + var(--bar-shift, 0px) + 48px), #000 calc(var(--bar-h, 170px) + var(--bar-shift, 0px) + 50px));
+  }
+}
+
+.toast-sweep {
+  display: none;
+}
+
+/* React Flow controls and map, flattened to match. */
+.react-flow__controls-button {
+  background: #000;
+  border-bottom: 1px solid #fff;
+  color: #fff;
+  fill: #fff;
 }

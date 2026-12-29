@@ -75,7 +75,7 @@ export default function PhoneBar(p: Props) {
         className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-ink-950 from-70% to-transparent px-4 pb-3 pt-[calc(env(safe-area-inset-top)+12px)] md:hidden"
       >
         <div className="pointer-events-auto flex items-center gap-2">
-          <motion.h1 style={{ opacity: titleFade, scale: titleScale }} className="flex-1 origin-left text-[28px] font-bold tracking-tight">
+          <motion.h1 style={{ opacity: titleFade, scale: titleScale }} className="flex-1 origin-left text-[26px] font-bold uppercase tracking-tight">
             {TITLES[p.view]}
           </motion.h1>
           <button
