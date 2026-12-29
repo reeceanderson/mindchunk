@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Archive, Search, Settings, SlidersHorizontal, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
-import { KIND_META, KIND_ORDER, formatWhen, relativeTime, tagColor } from "./kinds";
+import { KIND_META, KIND_ORDER, formatWhen, relativeTime } from "./kinds";
 import { useNow } from "./useNow";
 import type { View } from "./views";
 import Sheet from "./Sheet";
@@ -168,11 +168,6 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 function Filters(p: Props & { counts: Record<string, number>; onDone: () => void }) {
   const now = useNow();
-  const tags = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const c of p.chunks) for (const t of c.tags) m.set(t, (m.get(t) ?? 0) + 1);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24);
-  }, [p.chunks]);
   const upcoming = useMemo(
     () => p.chunks.filter((c) => c.due_at && !c.done).sort((a, b) => a.due_at!.localeCompare(b.due_at!)).slice(0, 5),
     [p.chunks],
@@ -214,27 +209,6 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
           </div>
         </section>
 
-        {tags.length > 0 && (
-          <section>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-400">Tags</h3>
-            <div className="flex flex-wrap gap-2">
-              {tags.map(([t, n]) => {
-                const on = p.tag === t;
-                return (
-                  <button
-                    key={t}
-                    aria-pressed={on}
-                    onClick={() => p.onTag(on ? null : t)}
-                    className="h-9 rounded-full border px-3 text-sm"
-                    style={{ color: tagColor(t), borderColor: tagColor(t, on ? 0.8 : 0.3), background: tagColor(t, on ? 0.2 : 0.07) }}
-                  >
-                    #{t} <span className="text-ink-400">{n}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
         <section>
           <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-400">Coming up</h3>

@@ -37,12 +37,11 @@ type Dropped = { a: string; b: string; x: number; y: number };
 
 /** The chip for cards that are in no group. */
 const LOOSE = "\u0000loose";
-type FocusMode = "dim" | "hide";
 
 /**
  * Everything as cards in one grid, newest first and kept together by group, each card
  * showing its group's colour. The groups run across the top as a scrollable row of chips:
- * pick one to bring its cards to the front, with the rest greyed out below it (or hidden).
+ * pick one to bring its cards to the front, with the rest greyed out below it.
  * Cards can be dragged onto a chip to move them into that group, onto "No group" to take
  * them out, or onto another card (subtask, or a new group with both).
  */
@@ -57,11 +56,6 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, s
   const groupTags = useMemo(() => new Set(groups.flatMap((g) => (g.tag ? [g.tag] : []))), [groups]);
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks]);
   const [focus, setFocus] = useState<string | null>(null);
-  const [mode, setMode] = useState<FocusMode>(() => (typeof window !== "undefined" && localStorage.getItem("mc_feed_focus") === "hide" ? "hide" : "dim"));
-  const pickMode = (m: FocusMode) => {
-    setMode(m);
-    localStorage.setItem("mc_feed_focus", m);
-  };
   const [dragId, setDragId] = useState<string | null>(null);
   // What the dragged card is over: "g:<tag>", "loose", or "c:<chunk id>".
   const [over, setOver] = useState<string | null>(null);
@@ -114,7 +108,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, s
   const ordered = groups.flatMap((g) => g.chunks.map((c) => ({ c, tag: g.tag })));
   const inFocus = (x: { tag: string | null }) => !active || (active === LOOSE ? x.tag === null : x.tag === active);
   const front = ordered.filter(inFocus);
-  const rest = active && mode === "dim" ? ordered.filter((x) => !inFocus(x)) : [];
+  const rest = active ? ordered.filter((x) => !inFocus(x)) : [];
   const activeName = active === LOOSE ? "no group" : `#${active}`;
 
   // The sidebar floats over the page, so the empty message is centred on the whole page.
@@ -210,14 +204,6 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, s
             {rest.map((x, i) => card(x, front.length + i, true))}
           </AnimatePresence>
         </motion.div>
-        {active && mode === "hide" && (
-          <p className="mt-6 text-center text-xs text-ink-600">
-            {ordered.length - front.length} other card{ordered.length - front.length === 1 ? "" : "s"} hidden ·{" "}
-            <button onClick={() => setFocus(null)} className="text-ink-400 underline-offset-2 hover:text-ink-100 hover:underline">
-              show all
-            </button>
-          </p>
-        )}
       </div>
 
       {/* Groups across the top: fades out the cards scrolling under it. */}
@@ -298,22 +284,6 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, s
                 <FolderMinus className="size-3.5" /> No group
               </button>
             )}
-          </div>
-          {/* What happens to the other cards when a group is picked. */}
-          <div role="radiogroup" aria-label="Other cards" className={`flex shrink-0 rounded-full border border-white/10 p-0.5 text-xs ${active ? "" : "max-md:hidden"}`}>
-            {(["dim", "hide"] as const).map((m) => (
-              <button
-                key={m}
-                role="radio"
-                aria-checked={mode === m}
-                onClick={() => pickMode(m)}
-                title={m === "dim" ? "Grey out the other cards and move them below" : "Hide the other cards"}
-                className={`rounded-full px-2.5 py-1 transition max-md:py-2 ${mode === m ? "bg-white/10 text-ink-100" : "text-ink-400 hover:text-ink-100"}`}
-              >
-                {m === "dim" ? "Dim" : "Hide"}
-                <span className="max-md:hidden"> others</span>
-              </button>
-            ))}
           </div>
         </div>
       </div>

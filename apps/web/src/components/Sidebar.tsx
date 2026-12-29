@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Archive, CalendarDays, ChevronDown, LayoutGrid, Network, Search, Settings, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
-import { KIND_META, KIND_ORDER, formatWhen, relativeTime, tagColor } from "./kinds";
+import { KIND_META, KIND_ORDER, formatWhen, relativeTime } from "./kinds";
 import { useNow } from "./useNow";
 import type { View } from "./views";
 import type { OpenMenu } from "./ContextMenu";
@@ -43,11 +43,6 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
     return m;
   }, [p.chunks]);
 
-  const tags = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const c of p.chunks) for (const t of c.tags) m.set(t, (m.get(t) ?? 0) + 1);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14);
-  }, [p.chunks]);
 
   const upcoming = useMemo(
     () =>
@@ -175,32 +170,6 @@ export default function Sidebar({ searchRef, collapsed, onCollapsed, ...p }: Pro
                 </div>
               </section>
 
-              {tags.length > 0 && (
-                <section>
-                  <h3 className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-ink-400">Tags</h3>
-                  <div className="flex flex-wrap gap-1.5 px-1">
-                    {tags.map(([t, n]) => {
-                      const on = p.tag === t;
-                      return (
-                        <motion.button
-                          key={t}
-                          layout
-                          whileTap={{ scale: 0.94 }}
-                          onClick={() => p.onTag(on ? null : t)}
-                          className="rounded-full border px-2 py-0.5 text-xs transition"
-                          style={{
-                            color: tagColor(t),
-                            borderColor: tagColor(t, on ? 0.7 : 0.2),
-                            background: tagColor(t, on ? 0.18 : 0.05),
-                          }}
-                        >
-                          #{t} <span className="text-ink-400">{n}</span>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
 
               <section>
                 <h3 className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-ink-400">Coming up</h3>
