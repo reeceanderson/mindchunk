@@ -171,10 +171,18 @@ export function MiniCards({
                       </span>
                     )}
                     {s.url && (
-                      <span className="flex min-w-0 items-center gap-1 text-k-link">
+                      <a
+                        href={s.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        title={s.url}
+                        className="flex min-w-0 items-center gap-1 text-k-link hover:underline"
+                      >
                         <Link2 className="size-3 shrink-0" />
                         <span className="truncate">{domainOf(s.url)}</span>
-                      </span>
+                      </a>
                     )}
                     {s.images.length > 0 && (
                       <span className="flex items-center gap-1 text-ink-400">

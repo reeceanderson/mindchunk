@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, CornerDownRight, FolderInput, Layers, Loader2, MoreHorizontal } from "lucide-react";
+import { Check, CornerDownRight, FolderInput, FolderMinus, Layers, Loader2, MoreHorizontal } from "lucide-react";
 import DropChoice from "./DropChoice";
 import { MiniCards, progressOf, subtasksOf } from "./Subtasks";
 import LinkPreview, { CardPictures } from "./LinkPreview";
@@ -35,10 +35,16 @@ type Naming = { a: string; b: string; x: number; y: number; value: string };
 /** A card dropped on another card, waiting for you to say what that means. */
 type Dropped = { a: string; b: string; x: number; y: number };
 
+/** The chip for cards that are in no group. */
+const LOOSE = "\u0000loose";
+type FocusMode = "dim" | "hide";
+
 /**
- * Everything as cards, newest first, grouped by tag into tinted boxes, each a masonry
- * that reflows smoothly; cards with no group sit loose below. Cards can be dragged into
- * a group, out of one (onto the loose cards), or onto a loose card to start a new group.
+ * Everything as cards in one grid, newest first and kept together by group, each card
+ * showing its group's colour. The groups run across the top as a scrollable row of chips:
+ * pick one to bring its cards to the front, with the rest greyed out below it (or hidden).
+ * Cards can be dragged onto a chip to move them into that group, onto "No group" to take
+ * them out, or onto another card (subtask, or a new group with both).
  */
 export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, sidebarOpen, onMenu, onRetag, onToast, onItems }: Props) {
   // A subtask shows inside its parent's card, not as a card of its own (unless its parent is hidden).
@@ -50,19 +56,16 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, s
   const [dropped, setDropped] = useState<Dropped | null>(null);
   const groupTags = useMemo(() => new Set(groups.flatMap((g) => (g.tag ? [g.tag] : []))), [groups]);
   const byId = useMemo(() => new Map(chunks.map((c) => [c.id, c])), [chunks]);
-  const [folded, setFolded] = useState<Set<string>>(() => new Set());
+  const [focus, setFocus] = useState<string | null>(null);
+  const [mode, setMode] = useState<FocusMode>(() => (typeof window !== "undefined" && localStorage.getItem("mc_feed_focus") === "hide" ? "hide" : "dim"));
+  const pickMode = (m: FocusMode) => {
+    setMode(m);
+    localStorage.setItem("mc_feed_focus", m);
+  };
   const [dragId, setDragId] = useState<string | null>(null);
   // What the dragged card is over: "g:<tag>", "loose", or "c:<chunk id>".
   const [over, setOver] = useState<string | null>(null);
   const [naming, setNaming] = useState<Naming | null>(null);
-
-  const fold = (key: string) =>
-    setFolded((f) => {
-      const n = new Set(f);
-      if (n.has(key)) n.delete(key);
-      else n.add(key);
-      return n;
-    });
 
   const dragged = dragId ? byId.get(dragId) : undefined;
   /** The group a chunk currently sits in, or null when it is loose. */
@@ -105,7 +108,14 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, s
     onToast(`Grouped as #${tag}`);
   };
 
-  const showLooseZone = !!dragged && groupOf(dragged) !== null && !groups.some((g) => g.tag === null);
+  const hasLoose = groups.some((g) => g.tag === null);
+  // A picked group that has since emptied out stops filtering.
+  const active = focus && (focus === LOOSE ? hasLoose : groupTags.has(focus)) ? focus : null;
+  const ordered = groups.flatMap((g) => g.chunks.map((c) => ({ c, tag: g.tag })));
+  const inFocus = (x: { tag: string | null }) => !active || (active === LOOSE ? x.tag === null : x.tag === active);
+  const front = ordered.filter(inFocus);
+  const rest = active && mode === "dim" ? ordered.filter((x) => !inFocus(x)) : [];
+  const activeName = active === LOOSE ? "no group" : `#${active}`;
 
   // The sidebar floats over the page, so the empty message is centred on the whole page.
   if (chunks.length === 0) {
@@ -115,167 +125,197 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, s
       </div>
     );
   }
+  const card = ({ c, tag }: { c: Chunk; tag: string | null }, i: number, dim: boolean) => {
+    // Dropping onto another card asks: make it a subtask, or group them.
+    const pairable = !!dragged && dragged.id !== c.id && c.parent_id !== dragged.id;
+    return (
+      <motion.div
+        key={c.id}
+        layout="position"
+        transition={{ type: "spring", stiffness: 300, damping: 32 }}
+        draggable
+        onDragStart={(e) => {
+          const ev = e as unknown as React.DragEvent;
+          ev.dataTransfer.effectAllowed = "move";
+          ev.dataTransfer.setData("text/plain", c.title ?? c.raw);
+          setDragId(c.id);
+        }}
+        onDragEnd={endDrag}
+        onDragOver={pairable ? target(`c:${c.id}`, true) : undefined}
+        onDrop={
+          pairable
+            ? (e: React.DragEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (dragged) setDropped({ a: dragged.id, b: c.id, x: e.clientX, y: e.clientY });
+                endDrag();
+              }
+            : undefined
+        }
+        className={`h-full rounded-2xl transition-[opacity,filter,transform] duration-300 ${dragId === c.id ? "opacity-40" : dim ? "opacity-35 grayscale hover:opacity-80 hover:grayscale-0" : ""} ${
+          over === `c:${c.id}` ? "scale-[1.02] ring-2 ring-white/40" : ""
+        }`}
+      >
+        <Card
+          chunk={c}
+          index={i}
+          group={tag}
+          selected={c.id === selectedId}
+          subtasks={subtasksOf(all, c.id)}
+          onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
+          onOpen={(id, e) => onMenu(e, { type: "chunk", id })}
+          onDone={onDone}
+          onToggleItem={(i) => onItems(c.id, c.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
+        />
+      </motion.div>
+    );
+  };
+
+  // The chip row sits where the feed starts; the cards scroll underneath it.
+  const left = sidebarOpen ? "pl-[300px] max-lg:pl-6" : "pl-6";
+  const chipTop = sidebarOpen ? "pt-6 max-lg:pt-[480px]" : "pt-24";
+  const cardTop = sidebarOpen ? "pt-[84px] max-lg:pt-[538px]" : "pt-[154px]";
+  const chip = "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition max-md:min-h-10";
+
   return (
-    <div
-      onDragOver={(e) => {
-        if (dragged && over !== null) setOver(null);
-        if (dragged) e.preventDefault();
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        endDrag();
-      }}
-      className={`scroll-thin absolute inset-0 overflow-y-auto pb-40 pr-6 pt-6 transition-[padding] duration-300 max-md:px-3! max-md:pt-[calc(var(--bar-h,170px)+4px)]! ${sidebarOpen ? "pl-[300px] max-lg:pl-6 max-lg:pt-[480px]" : "pl-6 pt-24"}`}
-    >
-      <div className="space-y-5">
-        <AnimatePresence initial={false}>
-          {groups.map((g) => {
-            // Cards with no group sit loose under the groups, with no header to fold them away.
-            const open = !g.tag || !folded.has(g.key);
-            const zone = g.tag ? `g:${g.tag}` : "loose";
-            // A tagged group takes cards from anywhere else; the loose group takes cards out of a group.
-            const accepts = !!dragged && (g.tag ? groupOf(dragged) !== g.tag : groupOf(dragged) !== null);
-            const hot = over === zone;
-            return (
-              <motion.section
-                key={g.key || "loose"}
-                layout
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0, scale: hot ? 1.008 : 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                transition={{ type: "spring", stiffness: 260, damping: 28 }}
-                onDragOver={target(zone, accepts)}
+    <div className="absolute inset-0">
+      <div
+        onDragOver={(e) => {
+          if (dragged && over !== null) setOver(null);
+          if (dragged) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          endDrag();
+        }}
+        className={`scroll-thin absolute inset-0 overflow-y-auto pb-40 pr-6 transition-[padding] duration-300 max-md:px-3! max-md:pt-[calc(var(--bar-h,170px)+60px)]! ${left} ${cardTop}`}
+      >
+        <motion.div layout className="grid grid-cols-1 gap-4 max-md:gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <AnimatePresence initial={false} mode="popLayout">
+            {front.map((x, i) => card(x, i, false))}
+            {rest.length > 0 && (
+              <motion.div
+                key="others"
+                layout="position"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="col-span-full flex items-center gap-3 pt-4 text-xs text-ink-400"
+              >
+                <span className="h-px flex-1 bg-white/10" />
+                Not in {activeName}
+                <span className="h-px flex-1 bg-white/10" />
+              </motion.div>
+            )}
+            {rest.map((x, i) => card(x, front.length + i, true))}
+          </AnimatePresence>
+        </motion.div>
+        {active && mode === "hide" && (
+          <p className="mt-6 text-center text-xs text-ink-600">
+            {ordered.length - front.length} other card{ordered.length - front.length === 1 ? "" : "s"} hidden ·{" "}
+            <button onClick={() => setFocus(null)} className="text-ink-400 underline-offset-2 hover:text-ink-100 hover:underline">
+              show all
+            </button>
+          </p>
+        )}
+      </div>
+
+      {/* Groups across the top: fades out the cards scrolling under it. */}
+      <div
+        className={`pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-ink-950 from-70% to-transparent pb-4 pr-6 transition-[padding] duration-300 max-md:px-3! max-md:pt-[calc(var(--bar-h,170px)+4px)]! ${left} ${chipTop}`}
+      >
+        <div className="pointer-events-auto flex items-center gap-2">
+          <div role="tablist" aria-label="Groups" className="scroll-none -my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1">
+            <button
+              role="tab"
+              aria-selected={!active}
+              onClick={() => setFocus(null)}
+              className={`${chip} ${!active ? "border-white/30 bg-white/10 text-ink-100" : "border-white/10 text-ink-300 hover:border-white/20 hover:text-ink-100"}`}
+            >
+              All <span className="text-xs text-ink-400">{ordered.length}</span>
+            </button>
+            {groups.map((g) => {
+              const tag = g.tag;
+              const key = tag ?? LOOSE;
+              const on = active === key;
+              const zone = tag ? `g:${tag}` : "loose";
+              const accepts = !!dragged && (tag ? groupOf(dragged) !== tag : groupOf(dragged) !== null);
+              const hot = over === zone;
+              return (
+                <button
+                  key={key}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setFocus(on ? null : key)}
+                  onDragOver={target(zone, accepts)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (dragged && accepts) {
+                      if (tag) joinGroup(dragged, tag);
+                      else leaveGroup(dragged);
+                    }
+                    endDrag();
+                  }}
+                  className={`${chip} ${hot ? "scale-105" : accepts ? "ring-1 ring-white/20" : ""}`}
+                  style={
+                    tag
+                      ? {
+                          color: tagColor(tag, on || hot ? 1 : 0.85),
+                          borderColor: tagColor(tag, on || hot ? 0.7 : 0.25),
+                          background: tagColor(tag, on || hot ? 0.2 : 0.06),
+                        }
+                      : {
+                          color: on ? "#e6e8ef" : "#9aa0b3",
+                          borderColor: on || hot ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.1)",
+                          background: on || hot ? "rgba(255,255,255,0.1)" : "transparent",
+                        }
+                  }
+                >
+                  {tag ? (
+                    <>
+                      <span className="size-1.5 rounded-full" style={{ background: tagColor(tag), boxShadow: `0 0 8px ${tagColor(tag, 0.7)}` }} />#{tag}
+                    </>
+                  ) : (
+                    "No group"
+                  )}
+                  <span className="text-xs opacity-70">{g.chunks.length}</span>
+                </button>
+              );
+            })}
+            {/* While a grouped card is held: somewhere to drop it to take it out of its group. */}
+            {dragged && groupOf(dragged) !== null && !hasLoose && (
+              <button
+                onDragOver={target("loose", true)}
                 onDrop={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  if (dragged && accepts) {
-                    if (g.tag) joinGroup(dragged, g.tag);
-                    else leaveGroup(dragged);
-                  }
+                  if (dragged) leaveGroup(dragged);
                   endDrag();
                 }}
-                className={`transition-[box-shadow,border-color] duration-200 ${g.tag ? "rounded-3xl border p-3 pt-1 shadow-lg shadow-black/10 max-md:p-2 max-md:pt-0" : "rounded-3xl border border-transparent px-0"} ${
-                  hot ? "ring-2 ring-white/25" : accepts ? "ring-1 ring-white/10" : ""
-                }`}
-                style={
-                  g.tag
-                    ? {
-                        borderColor: tagColor(g.tag, hot ? 0.6 : 0.25),
-                        background: `linear-gradient(180deg, ${tagColor(g.tag, hot ? 0.14 : 0.07)}, ${tagColor(g.tag, 0.02)})`,
-                      }
-                    : hot
-                      ? { borderColor: "rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.03)" }
-                      : undefined
-                }
+                className={`${chip} border-dashed ${over === "loose" ? "border-white/40 bg-white/10 text-ink-100" : "border-white/20 text-ink-300"}`}
               >
-                {g.tag ? (
-                  <button
-                    onClick={() => fold(g.key)}
-                    aria-expanded={open}
-                    className="flex w-full items-center gap-2 px-1.5 py-2.5 text-left max-md:min-h-11"
-                  >
-                    <span className="size-2 rounded-full" style={{ background: tagColor(g.tag), boxShadow: `0 0 10px ${tagColor(g.tag, 0.7)}` }} />
-                    <span className="text-sm font-semibold" style={{ color: tagColor(g.tag) }}>
-                      #{g.tag}
-                    </span>
-                    <span className="text-xs text-ink-400">{g.chunks.length}</span>
-                    {hot && dragged && (
-                      <span className="text-xs text-ink-300">Drop to move into #{g.tag}</span>
-                    )}
-                    <ChevronDown className={`ml-auto size-4 text-ink-400 transition-transform duration-300 ${open ? "" : "-rotate-90"}`} />
-                  </button>
-                ) : (
-                  hot && dragged && <p className="px-3 pb-2 text-xs text-ink-300">Drop to take it out of its group</p>
-                )}
-                <AnimatePresence initial={false}>
-                  {open && (
-                    <motion.div
-                      key="cards"
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                      // Room around the cards inside the fold-away clip, so a hovered (lifted) card or a
-                      // highlighted drop target is not cut off at the edges.
-                      className="-m-2 overflow-hidden p-2"
-                    >
-                      {/* A grid: cards fill each row left to right, rows line up, and the cards in a
-                          row share its height. */}
-                      <div className="grid grid-cols-1 gap-4 max-md:gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                        <AnimatePresence initial={false}>
-                          {g.chunks.map((c, i) => {
-                            // Dropping onto another card asks: make it a subtask, or group them.
-                            const pairable = !!dragged && dragged.id !== c.id && c.parent_id !== dragged.id;
-                            return (
-                              <div
-                                key={c.id}
-                                draggable
-                                onDragStart={(e) => {
-                                  e.dataTransfer.effectAllowed = "move";
-                                  e.dataTransfer.setData("text/plain", c.title ?? c.raw);
-                                  setDragId(c.id);
-                                }}
-                                onDragEnd={endDrag}
-                                onDragOver={pairable ? target(`c:${c.id}`, true) : undefined}
-                                onDrop={
-                                  pairable
-                                    ? (e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        if (dragged) setDropped({ a: dragged.id, b: c.id, x: e.clientX, y: e.clientY });
-                                        endDrag();
-                                      }
-                                    : undefined
-                                }
-                                className={`h-full rounded-2xl transition duration-200 ${dragId === c.id ? "opacity-40" : ""} ${
-                                  over === `c:${c.id}` ? "scale-[1.02] ring-2 ring-white/40" : ""
-                                }`}
-                              >
-                                <Card
-                                  chunk={c}
-                                  index={i}
-                                  selected={c.id === selectedId}
-                                  subtasks={subtasksOf(all, c.id)}
-                                  onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
-                                  onOpen={(id, e) => onMenu(e, { type: "chunk", id })}
-                                  onDone={onDone}
-                                  onToggleItem={(i) => onItems(c.id, c.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
-                                />
-                              </div>
-                            );
-                          })}
-                        </AnimatePresence>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.section>
-            );
-          })}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {showLooseZone && (
-            <motion.div
-              key="loose-zone"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              onDragOver={target("loose", true)}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (dragged) leaveGroup(dragged);
-                endDrag();
-              }}
-              className={`grid h-24 place-items-center rounded-3xl border-2 border-dashed text-sm transition-colors ${
-                over === "loose" ? "border-white/40 bg-white/[0.04] text-ink-200" : "border-white/15 text-ink-400"
-              }`}
-            >
-              Drop here to take it out of its group
-            </motion.div>
-          )}
-        </AnimatePresence>
+                <FolderMinus className="size-3.5" /> No group
+              </button>
+            )}
+          </div>
+          {/* What happens to the other cards when a group is picked. */}
+          <div role="radiogroup" aria-label="Other cards" className={`flex shrink-0 rounded-full border border-white/10 p-0.5 text-xs ${active ? "" : "max-md:hidden"}`}>
+            {(["dim", "hide"] as const).map((m) => (
+              <button
+                key={m}
+                role="radio"
+                aria-checked={mode === m}
+                onClick={() => pickMode(m)}
+                title={m === "dim" ? "Grey out the other cards and move them below" : "Hide the other cards"}
+                className={`rounded-full px-2.5 py-1 transition max-md:py-2 ${mode === m ? "bg-white/10 text-ink-100" : "text-ink-400 hover:text-ink-100"}`}
+              >
+                {m === "dim" ? "Dim" : "Hide"}
+                <span className="max-md:hidden"> others</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <AnimatePresence>{naming && <NameGroup naming={naming} onChange={setNaming} onDone={makeGroup} />}</AnimatePresence>
@@ -480,6 +520,7 @@ function useFill(key: unknown, on: boolean) {
 function Card({
   chunk,
   index,
+  group,
   selected,
   subtasks,
   onMenu,
@@ -489,6 +530,8 @@ function Card({
 }: {
   chunk: Chunk;
   index: number;
+  /** The group it sits in, shown as a line of the group's colour along its top. */
+  group: string | null;
   selected: boolean;
   subtasks: Chunk[];
   /** Opens a subtask's own card. */
@@ -523,6 +566,7 @@ function Card({
         selected ? "border-white/30" : "border-white/[0.06] hover:border-white/15"
       }`}
     >
+      {group && <div aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: `linear-gradient(90deg, ${tagColor(group, 0.9)}, ${tagColor(group, 0.25)})` }} />}
       <div ref={contentRef} className="flex flex-1 flex-col p-4">
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
           {processing ? <Loader2 className="size-3 animate-spin" /> : <meta.icon className="size-3" />}

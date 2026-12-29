@@ -150,3 +150,11 @@ html, body {
     font-size: 16px !important;
   }
 }
+
+/* Scrolls sideways without showing a scrollbar (the group chips across the feed). */
+.scroll-none {
+  scrollbar-width: none;
+}
+.scroll-none::-webkit-scrollbar {
+  display: none;
+}
