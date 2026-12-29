@@ -1,14 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ExternalLink, Link2, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, ImagePlus, Link2, Loader2, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import type { Chunk, ChunkLink } from "./useChunks";
 import { useIsPhone } from "./useIsPhone";
 import Sheet from "./Sheet";
 import HoldButton from "./HoldButton";
 import RepeatPicker, { repeatPatch, repeatText } from "./RepeatPicker";
-import { KIND_META, KIND_ORDER, domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
+import { KIND_META, KIND_ORDER, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
+import LinkPreview from "./LinkPreview";
+import Lightbox from "./Lightbox";
+import { imageFiles, imageUrl, uploadImage } from "./images";
 
 type Props = {
   chunk: Chunk | null;
@@ -121,7 +124,7 @@ export default function DetailPanel(p: Props) {
       <AnimatePresence>
         {p.chunk && (
           <Sheet key="sheet" full label={p.chunk.title ?? p.chunk.raw} onClose={p.onClose}>
-            <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}`} {...p} chunk={p.chunk} phone />
+            <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}:${p.chunk.description}`} {...p} chunk={p.chunk} phone />
           </Sheet>
         )}
       </AnimatePresence>
@@ -138,7 +141,7 @@ export default function DetailPanel(p: Props) {
           transition={{ type: "spring", stiffness: 320, damping: 32 }}
           className="glass pointer-events-auto absolute right-4 top-4 z-20 flex max-h-[calc(100%-8rem)] w-[360px] flex-col rounded-3xl"
         >
-          <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}`} {...p} chunk={p.chunk} phone={false} />
+          <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}:${p.chunk.description}`} {...p} chunk={p.chunk} phone={false} />
         </motion.aside>
       )}
     </AnimatePresence>
@@ -149,6 +152,8 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
   const meta = kindMeta(chunk.kind);
   const [title, setTitle] = useState(chunk.title ?? "");
   const [raw, setRaw] = useState(chunk.raw);
+  const [desc, setDesc] = useState(chunk.description ?? "");
+  const [showRaw, setShowRaw] = useState(false);
   const [newTag, setNewTag] = useState("");
   const [newItem, setNewItem] = useState("");
   const [linking, setLinking] = useState(false);
@@ -192,6 +197,14 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
             className={`w-full bg-transparent font-semibold leading-tight tracking-tight outline-none ${phone ? "text-[22px]!" : "text-lg"}`}
             placeholder="Untitled"
           />
+          <AutoText
+            value={desc}
+            onChange={setDesc}
+            onBlur={() => desc.trim() !== (chunk.description ?? "") && save({ description: desc.trim() })}
+            placeholder={processing || chunk.description === null ? "Writing a description…" : "Add a description"}
+            className={`mt-1 w-full resize-none bg-transparent leading-snug text-ink-300 outline-none placeholder:text-ink-600 ${phone ? "text-[15px]" : "text-[13px]"}`}
+            aria-label="Description"
+          />
         </div>
         <button
           onClick={onClose}
@@ -210,18 +223,9 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
         )}
         {chunk.summary && <p className="text-sm text-ink-300">{chunk.summary}</p>}
 
-        {chunk.link_image && (
-          <a href={chunk.url ?? "#"} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-white/5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={chunk.link_image} alt="" className="aspect-[1.9] w-full object-cover transition duration-500 hover:scale-[1.03]" />
-          </a>
-        )}
-        {chunk.url && (
-          <a href={chunk.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl border border-k-link/20 bg-k-link/5 px-3 py-2 text-sm text-k-link transition hover:bg-k-link/10">
-            <ExternalLink className="size-3.5 shrink-0" />
-            <span className="truncate">{chunk.link_title ?? domainOf(chunk.url)}</span>
-          </a>
-        )}
+        {chunk.url && <LinkPreview chunk={chunk} size="lg" />}
+
+        <Pictures chunk={chunk} save={save} />
 
         <Field label="Kind">
           <div className="flex flex-wrap gap-1.5">
@@ -305,15 +309,37 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
           </div>
         </Field>
 
-        <Field label="What you sent">
-          <textarea
-            value={raw}
-            onChange={(e) => setRaw(e.target.value)}
-            onBlur={() => raw.trim() && raw !== chunk.raw && save({ raw: raw.trim() })}
-            rows={Math.min(8, raw.split("\n").length + 1)}
-            className="w-full resize-none rounded-xl border border-ink-700 bg-ink-900/70 p-3 text-sm leading-relaxed text-ink-200 outline-none focus:border-accent/60"
-          />
-        </Field>
+        {/* What was sent stays tucked away: the title and description above are what the card shows. */}
+        <section>
+          <button
+            type="button"
+            onClick={() => setShowRaw((v) => !v)}
+            aria-expanded={showRaw}
+            className="flex w-full items-center gap-1.5 text-left text-[11px] font-medium uppercase tracking-wider text-ink-400 transition hover:text-ink-200"
+          >
+            <ChevronRight className={`size-3.5 transition ${showRaw ? "rotate-90" : ""}`} />
+            What you sent
+            {!showRaw && chunk.raw && <span className="ml-1 min-w-0 flex-1 truncate font-normal normal-case tracking-normal text-ink-600">{chunk.raw}</span>}
+          </button>
+          <AnimatePresence initial={false}>
+            {showRaw && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                <textarea
+                  autoFocus
+                  value={raw}
+                  onChange={(e) => setRaw(e.target.value)}
+                  onBlur={() => raw.trim() && raw !== chunk.raw && save({ raw: raw.trim() })}
+                  rows={Math.min(8, raw.split("\n").length + 1)}
+                  placeholder="Nothing (just pictures)"
+                  className="mt-2 w-full resize-none rounded-xl border border-ink-700 bg-ink-900/70 p-3 text-sm leading-relaxed text-ink-200 outline-none focus:border-accent/60"
+                />
+                <p className="mt-1 px-1 text-[11px] leading-snug text-ink-600">
+                  This is what the AI reads. Saving it keeps the title and description you see; press <RefreshCw className="inline size-3" /> below to have the AI sort it again.
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
 
         <Field label="Connected">
           <ul className="space-y-1">
@@ -387,6 +413,125 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
         </button>
       </div>
     </>
+  );
+}
+
+/** A textarea that grows with its text. */
+function AutoText({ value, onChange, ...rest }: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange"> & { value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return <textarea ref={ref} rows={1} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />;
+}
+
+/** The capture's pictures: view, remove, add (button, paste or drop), at most 12. */
+function Pictures({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>) => Promise<unknown> }) {
+  const [busy, setBusy] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [over, setOver] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  // Uploads finish after renders: add to the pictures as they are then, not as they were.
+  const latest = useRef(chunk.images);
+  useEffect(() => {
+    latest.current = chunk.images;
+  }, [chunk.images]);
+
+  async function add(files: File[]) {
+    files = files.slice(0, Math.max(0, 12 - chunk.images.length));
+    if (!files.length) return;
+    setError(null);
+    setBusy((n) => n + files.length);
+    const ids: string[] = [];
+    for (const f of files) {
+      try {
+        ids.push(await uploadImage(f));
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy((n) => n - 1);
+      }
+    }
+    if (ids.length) await save({ images: [...latest.current, ...ids] });
+  }
+
+  const urls = chunk.images.map(imageUrl);
+  return (
+    <section
+      onPaste={(e) => {
+        const files = imageFiles(e.clipboardData.files);
+        if (files.length) {
+          e.preventDefault();
+          add(files);
+        }
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(false);
+        add(imageFiles(e.dataTransfer.files));
+      }}
+      className={`rounded-xl transition ${over ? "bg-accent/10 ring-2 ring-accent/60" : ""}`}
+    >
+      <h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-400">Pictures</h4>
+      <Lightbox urls={urls} start={viewing} onClose={() => setViewing(null)} />
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          add(imageFiles(e.target.files));
+          e.target.value = "";
+        }}
+      />
+      <div className="grid grid-cols-4 gap-1.5">
+        {chunk.images.map((id, i) => (
+          <div key={id} className="group relative aspect-square">
+            <button type="button" onClick={() => setViewing(i)} className="block size-full overflow-hidden rounded-lg border border-white/10" aria-label={`View picture ${i + 1}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imageUrl(id)} alt="" loading="lazy" className="size-full bg-ink-800 object-cover transition hover:scale-105" />
+            </button>
+            <button
+              type="button"
+              onClick={() => save({ images: chunk.images.filter((x) => x !== id) })}
+              className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100 max-md:opacity-100"
+              aria-label="Remove picture"
+            >
+              <X className="size-3" />
+            </button>
+          </div>
+        ))}
+        {Array.from({ length: busy }, (_, i) => (
+          <div key={`busy-${i}`} className="grid aspect-square place-items-center rounded-lg border border-white/10 bg-ink-800">
+            <Loader2 className="size-4 animate-spin text-ink-400" />
+          </div>
+        ))}
+        {chunk.images.length + busy < 12 && (
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="grid aspect-square place-items-center rounded-lg border border-dashed border-ink-600 text-ink-400 transition hover:border-accent/60 hover:bg-accent/5 hover:text-ink-100"
+            aria-label="Add a picture"
+            title="Add a picture (or paste / drop one here)"
+          >
+            <ImagePlus className="size-5" />
+          </button>
+        )}
+      </div>
+      {error && <p className="mt-1.5 text-xs text-rose-300">{error}</p>}
+    </section>
   );
 }
 

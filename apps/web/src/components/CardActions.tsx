@@ -2,16 +2,19 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, CalendarDays, Check, ChevronRight, Copy, CornerUpLeft, ExternalLink, Link2, Pencil, Plus, RefreshCw, Repeat as RepeatIcon, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { Bell, CalendarDays, Check, ChevronRight, Copy, CornerUpLeft, Pencil, Plus, RefreshCw, Repeat as RepeatIcon, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import type { Chunk, ChunkLink } from "./useChunks";
 import { copyText } from "./ContextMenu";
-import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
+import { formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
 import { useNow } from "./useNow";
 import { cleanTag, groupTagsOf, leaveGroupTags, withFront } from "./groups";
 import { useIsPhone } from "./useIsPhone";
 import Sheet from "./Sheet";
 import HoldButton from "./HoldButton";
 import RepeatPicker, { repeatPatch } from "./RepeatPicker";
+import LinkPreview, { CardPictures } from "./LinkPreview";
+import Lightbox from "./Lightbox";
+import { imageUrl } from "./images";
 
 export type ActionsTarget = { id: string; x: number; y: number; nonce: number };
 
@@ -91,7 +94,8 @@ function Popover({ id, x, y, onClose, label, children }: { id: string; x: number
   }, [x, y, id]);
 
   useEffect(() => {
-    const away = (e: Event) => !ref.current?.contains(e.target as Node) && onClose();
+    // A click in the picture viewer (opened from this card) isn't a click away from it.
+    const away = (e: Event) => !ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.("[data-lightbox]") && onClose();
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("pointerdown", away, true);
     window.addEventListener("keydown", key);
@@ -124,7 +128,7 @@ const undescribable = new Set<string>();
 /** The AI's description of the idea behind a capture, written on first open if it has none. */
 function Description({ chunk, onDescribe, phone }: { chunk: Chunk; onDescribe: (id: string) => Promise<unknown>; phone: boolean }) {
   const [failed, setFailed] = useState(() => undescribable.has(`${chunk.id}:${chunk.raw}`));
-  const needed = !chunk.description && chunk.status === "ready" && !failed;
+  const needed = chunk.description === null && chunk.status === "ready" && !failed;
   useEffect(() => {
     if (!needed) return;
     const key = `${chunk.id}:${chunk.raw}`;
@@ -160,7 +164,9 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [armed, setArmed] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
+  const pictures = chunk.images.map(imageUrl);
 
   useEffect(() => {
     if (!phone) firstRef.current?.focus();
@@ -198,14 +204,10 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
 
   return (
     <div className={`scroll-thin flex min-h-0 flex-col overflow-y-auto ${phone ? "pb-[calc(env(safe-area-inset-bottom)+16px)]" : ""}`}>
-      {/* Hero: the link's picture when there is one, else a wash in the kind's colour. */}
-      {chunk.link_image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={chunk.link_image} alt="" className={`w-full object-cover ${phone ? "aspect-[2.4]" : "aspect-[2.2] rounded-t-2xl"}`} />
-      ) : null}
+      <Lightbox urls={pictures} start={viewing} onClose={() => setViewing(null)} />
       <header
-        className={`px-4 pb-3 ${chunk.link_image ? "pt-3" : phone ? "pt-1" : "pt-4"}`}
-        style={chunk.link_image ? undefined : { background: `linear-gradient(180deg, ${meta.color}14, transparent)` }}
+        className={`px-4 pb-3 ${phone ? "pt-1" : "pt-4"}`}
+        style={{ background: `linear-gradient(180deg, ${meta.color}14, transparent)` }}
       >
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="flex items-center gap-1 rounded-full px-2 py-0.5 uppercase tracking-wider" style={{ color: meta.color, background: `${meta.color}1a` }}>
@@ -226,8 +228,14 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
       </header>
 
       <div className={`flex flex-col gap-4 px-3 ${phone ? "pb-2" : "pb-3"}`}>
+        {(chunk.images.length > 0 || chunk.url) && (
+          <div className="flex flex-col gap-2 px-1">
+            <CardPictures images={chunk.images} onView={setViewing} strip />
+            {chunk.url && <LinkPreview chunk={chunk} size={phone ? "lg" : "md"} />}
+          </div>
+        )}
         {/* At a glance: only the facts this capture has. */}
-        {(due || chunk.url || canRepeat) && (
+        {(due || canRepeat) && (
           <div className="overflow-hidden rounded-2xl bg-ink-800/80 [&>*+*]:border-t [&>*+*]:border-ink-700/70">
             {due && (
               <button onClick={done(() => onOpen(chunk.id))} className={row} title="Change the time">
@@ -253,13 +261,6 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
                   }}
                 />
               </div>
-            )}
-            {chunk.url && (
-              <a href={chunk.url} target="_blank" rel="noreferrer" className={row}>
-                <Link2 className="size-4 shrink-0 text-k-link" />
-                <span className="min-w-0 flex-1 truncate">{chunk.link_title ?? domainOf(chunk.url)}</span>
-                <ExternalLink className="size-3.5 shrink-0 text-ink-400" />
-              </a>
             )}
           </div>
         )}

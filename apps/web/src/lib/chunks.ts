@@ -2,6 +2,7 @@ import "server-only";
 import { query, queryOne } from "./db";
 import { describeCapture, sortCapture } from "./ai";
 import { firstUrl, unfurl } from "./unfurl";
+import { dropLinkImages, setChunkImages } from "./files";
 import { isRepeat, nextOccurrence, type Repeat } from "./repeat";
 
 export type Chunk = {
@@ -24,6 +25,8 @@ export type Chunk = {
   url: string | null;
   link_title: string | null;
   link_image: string | null;
+  /** Uploaded pictures (file ids, shown at /api/files/:id), in order. */
+  images: string[];
   source: string;
   status: "processing" | "ready" | "failed";
   done: boolean;
@@ -37,7 +40,7 @@ export type Chunk = {
 
 export type ChunkLink = { a: string; b: string; reason: string | null; created_by: string };
 
-const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, repeat, repeat_from, remind_status, sorted_by, url, link_title, link_image,
+const COLS = `id, raw, title, summary, description, kind, tags, items, due_at, ends_at, all_day, repeat, repeat_from, remind_status, sorted_by, url, link_title, link_image, images,
   source, status, done, done_at, pos_x, pos_y, created_at, updated_at`;
 
 function normalize(row: Record<string, unknown>): Chunk {
@@ -47,6 +50,7 @@ function normalize(row: Record<string, unknown>): Chunk {
     ...r,
     items: typeof r.items === "string" ? JSON.parse(r.items) : ((r.items as Chunk["items"]) ?? []),
     tags: r.tags ?? [],
+    images: (r.images ?? []).map(String),
     due_at: iso(r.due_at),
     ends_at: iso(r.ends_at),
     repeat_from: iso(r.repeat_from),
@@ -74,14 +78,17 @@ export type Schedule = { due_at: string; ends_at?: string | null; all_day?: bool
  * `schedule` comes from the calendar (a capture dropped on a day or time slot);
  * a time written in the text itself still wins over it.
  */
-export async function createChunk(userId: string, raw: string, source: string, schedule?: Schedule): Promise<Chunk> {
+export async function createChunk(userId: string, raw: string, source: string, schedule?: Schedule, images: unknown[] = []): Promise<Chunk> {
   const text = raw.trim().slice(0, 10_000);
   const row = await queryOne(
     `insert into chunks (user_id, raw, source, url, due_at, ends_at, all_day, remind_status)
      values ($1, $2, $3, $4, $5, $6, $7, case when $5::timestamptz > now() then 'pending' end) returning ${COLS}`,
     [userId, text, source, firstUrl(text), schedule?.due_at ?? null, schedule?.ends_at ?? null, schedule?.all_day ?? false],
   );
-  const chunk = normalize(row!);
+  let chunk = normalize(row!);
+  if (images.length) {
+    chunk = { ...chunk, images: await setChunkImages(userId, chunk.id, images) };
+  }
   void processChunk(userId, chunk.id).catch((err) => console.error("[mindchunk] process failed", err));
   return chunk;
 }
@@ -104,6 +111,17 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
   const chunk = await getChunk(userId, id);
   if (!chunk) return null;
 
+  if (!chunk.raw.trim()) {
+    // Just pictures: nothing for the AI to read.
+    const n = chunk.images.length;
+    await query(
+      `update chunks set title = coalesce(title, $3), kind = 'note', status = 'ready', sorted_by = 'user', sorted_at = now(), updated_at = now()
+        where user_id = $1 and id = $2`,
+      [userId, id, n > 1 ? `${n} photos` : "Photo"],
+    );
+    return getChunk(userId, id);
+  }
+
   try {
     const user = await queryOne<{ timezone: string }>(`select timezone from users where id = $1`, [userId]);
     const tagRows = await query<{ tag: string }>(
@@ -125,7 +143,10 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
         existingTags: tagRows.map((t) => t.tag).filter((t) => !FILLER_TAGS.includes(t)),
         recent,
       }),
-      chunk.url ? unfurl(chunk.url) : Promise.resolve({ title: null, image: null }),
+      // The preview is fetched once per link; re-sorting reuses it.
+      chunk.url && !chunk.link_title && !chunk.link_image
+        ? unfurl(chunk.url, { userId, chunkId: id })
+        : Promise.resolve({ title: chunk.link_title, image: chunk.link_image }),
     ]);
 
     // A time found in the text replaces the schedule; with none, an existing one
@@ -150,7 +171,7 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
            when (case when $13 then $8 else due_at end) is null then null
            when (case when $13 then $8 else due_at end) > now() then 'pending'
            else coalesce(remind_status, 'sent') end,
-         link_title = $11, link_image = $12, status = 'ready', updated_at = now(),
+         link_title = coalesce($11, link_title), link_image = coalesce($12, link_image), status = 'ready', updated_at = now(),
          sorted_by = $14, sorted_at = now(),
          sort_attempts = case when $14 = 'llm' then 0 else sort_attempts + 1 end,
          description = coalesce($15, description),
@@ -201,6 +222,8 @@ async function runProcess(userId: string, id: string): Promise<Chunk | null> {
 
 export type ChunkPatch = Partial<{
   title: string;
+  description: string | null;
+  images: string[];
   raw: string;
   kind: string;
   tags: string[];
@@ -222,14 +245,28 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
     sets.push(sql.replace("?", `$${params.length}`));
   };
   // A hand edit to what sorting decides means it's settled: don't re-sort it automatically.
-  if ([patch.title, patch.kind, patch.tags, patch.items].some((v) => v !== undefined)) sets.push("sorted_by = 'user'");
+  if ([patch.title, patch.description, patch.kind, patch.tags, patch.items].some((v) => v !== undefined)) sets.push("sorted_by = 'user'");
   if (patch.title !== undefined) add("title = ?", patch.title.slice(0, 120));
+  // "" means you cleared it on purpose: the AI won't write a new one.
+  if (patch.description !== undefined) add("description = ?", patch.description === null ? null : patch.description.slice(0, 600));
+  if (patch.images !== undefined) await setChunkImages(userId, id, patch.images);
+  let newLink: string | null | undefined;
   if (patch.raw !== undefined) {
     const raw = patch.raw.slice(0, 10_000);
-    // The description explains what was sent: new text needs a new one, written when next opened.
+    // The description explains what was sent: new text needs a new one, written when next opened,
+    // unless you wrote or edited what the card shows yourself.
     params.push(raw);
-    sets.push(`description = case when raw = $${params.length} then description else null end`);
+    if (patch.description === undefined) sets.push(`description = case when raw = $${params.length} or sorted_by = 'user' then description else null end`);
     add("raw = ?", raw);
+    // A different link in the text gets a new preview.
+    const before = await getChunk(userId, id);
+    const url = firstUrl(raw);
+    if (before && before.url !== url) {
+      newLink = url;
+      add("url = ?", url);
+      sets.push("link_title = null", "link_image = null");
+      await dropLinkImages(id);
+    }
   }
   if (patch.kind !== undefined) add("kind = ?", patch.kind);
   if (patch.tags !== undefined) add("tags = ?", patch.tags.slice(0, 8));
@@ -269,7 +306,18 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
   if (!sets.length) return getChunk(userId, id);
   await query(`update chunks set ${sets.join(", ")}, updated_at = now() where user_id = $1 and id = $2`, params);
   await rollRepeats(id);
+  if (newLink) void refreshLink(userId, id, newLink);
   return getChunk(userId, id);
+}
+
+/** Fetches a link preview in the background and saves it, unless the link changed again meanwhile. */
+async function refreshLink(userId: string, id: string, url: string) {
+  const link = await unfurl(url, { userId, chunkId: id });
+  if (!link.title && !link.image) return;
+  await query(
+    `update chunks set link_title = $4, link_image = $5, updated_at = now() where user_id = $1 and id = $2 and url = $3`,
+    [userId, id, url, link.title, link.image],
+  );
 }
 
 const zoneOf = async (userId: string) =>
@@ -365,6 +413,6 @@ export async function describeChunk(userId: string, id: string): Promise<Chunk |
   const c = await getChunk(userId, id);
   if (!c) return null;
   const description = await describeCapture({ text: c.raw, title: c.title, kind: c.kind });
-  await query(`update chunks set description = $3 where user_id = $1 and id = $2`, [userId, id, description]);
+  await query(`update chunks set description = $3 where user_id = $1 and id = $2 and description is null`, [userId, id, description]);
   return { ...c, description };
 }

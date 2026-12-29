@@ -26,6 +26,8 @@ export const PATCH = withUser(async (user, req, { params }: Ctx) => {
 
   const patch: ChunkPatch = {};
   if (typeof b.title === "string") patch.title = b.title;
+  if (b.description === null || typeof b.description === "string") patch.description = b.description === null ? null : b.description.trim();
+  if (Array.isArray(b.images)) patch.images = b.images.map(String);
   if (typeof b.raw === "string") patch.raw = b.raw;
   if (typeof b.kind === "string" && (KINDS as readonly string[]).includes(b.kind)) patch.kind = b.kind;
   if (Array.isArray(b.tags)) patch.tags = b.tags.map((t) => String(t).toLowerCase().trim()).filter(Boolean);

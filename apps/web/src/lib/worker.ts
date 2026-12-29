@@ -4,6 +4,7 @@ import { sendPush } from "./push";
 import { pollTelegramForever, sendTelegram, telegramEnabled } from "./telegram";
 import { processChunk, purgeArchive, retagWithAi, rollRepeats } from "./chunks";
 import { llmConfigured } from "./ai";
+import { purgeFiles } from "./files";
 
 /**
  * Sends every reminder that has come due. Claims rows first (pending → sending)
@@ -66,6 +67,7 @@ export function startWorker() {
       await fireDueReminders();
       await rollRepeats();
       await purgeArchive();
+      await purgeFiles();
       await retryStuck();
       if (llmConfigured()) await retagWithAi();
     } catch (err) {

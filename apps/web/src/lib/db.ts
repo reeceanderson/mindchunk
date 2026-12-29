@@ -71,6 +71,21 @@ alter table chunks add column if not exists repeat text;
 alter table chunks add column if not exists repeat_from timestamptz;
 -- When it was marked done: done captures wait in the archive for 7 days, then are deleted.
 alter table chunks add column if not exists done_at timestamptz;
+-- Pictures: uploaded ones (role 'image', listed in chunks.images in order) and saved link
+-- previews (role 'link'). A file whose capture is gone, or that was taken off it, is
+-- deleted from disk a day after it was uploaded.
+alter table chunks add column if not exists images text[] not null default '{}';
+create table if not exists files (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  chunk_id uuid references chunks(id) on delete set null,
+  role text not null default 'image',
+  mime text not null,
+  ext text not null,
+  bytes int not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists files_chunk on files(chunk_id);
 update chunks set done_at = now() where done and done_at is null;
 -- Captures from before sorted_by existed whose only tags are the rules' filler tags were rule-sorted.
 update chunks set sorted_by = 'rules' where sorted_by is null and status = 'ready'

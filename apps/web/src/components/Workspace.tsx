@@ -99,8 +99,8 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
   }, []);
 
   const onCapture = useCallback(
-    async (text: string) => {
-      const chunk = await create(text);
+    async (text: string, images: string[] = []) => {
+      const chunk = await create(text, undefined, images);
       setFreshIds((s) => new Set(s).add(chunk.id));
       setTimeout(() => setFreshIds((s) => {
         const n = new Set(s);

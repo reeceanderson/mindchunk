@@ -77,10 +77,10 @@ export function useChunks() {
   }, [refresh]);
 
   const create = useCallback(
-    async (text: string, schedule?: Schedule) => {
+    async (text: string, schedule?: Schedule, images: string[] = []) => {
       const { chunk } = await api<{ chunk: Chunk }>("/api/chunks", {
         method: "POST",
-        body: JSON.stringify({ text, source: "web", ...schedule }),
+        body: JSON.stringify({ text, source: "web", ...schedule, ...(images.length ? { images } : {}) }),
       });
       setChunks((cs) => [chunk, ...cs]);
       kick();

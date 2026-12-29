@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Loader2, MoreHorizontal } from "lucide-react";
+import LinkPreview, { CardPictures } from "./LinkPreview";
 import type { Chunk } from "./useChunks";
 import type { OpenMenu } from "./ContextMenu";
 
 type OpenMenuEvent = (e: Parameters<OpenMenu>[0]) => void;
-import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
+import { formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
 import { cleanTag, groupByTag, leaveGroupTags, suggestTag, withFront } from "./groups";
 
 type Props = {
@@ -359,10 +360,6 @@ function Card({
         selected ? "border-white/30" : "border-white/[0.06] hover:border-white/15"
       }`}
     >
-      {chunk.link_image && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={chunk.link_image} alt="" className="aspect-[1.9] w-full object-cover opacity-90 transition duration-500 group-hover:scale-[1.02] group-hover:opacity-100" />
-      )}
       <div className="flex flex-1 flex-col p-4">
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
           {processing ? <Loader2 className="size-3 animate-spin" /> : <meta.icon className="size-3" />}
@@ -381,6 +378,16 @@ function Card({
           </button>
         </div>
         <div className={`font-medium leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
+        {chunk.images.length > 0 && (
+          <div className="mt-2.5">
+            <CardPictures images={chunk.images} />
+          </div>
+        )}
+        {chunk.url && (
+          <div className="mt-2.5">
+            <LinkPreview chunk={chunk} size="sm" />
+          </div>
+        )}
         {chunk.items.length > 0 && (
           <ul className="mt-2 space-y-1">
             {chunk.items.slice(0, 6).map((it, i) => (
@@ -405,7 +412,7 @@ function Card({
             {chunk.items.length > 6 && <li className="text-xs text-ink-400">+{chunk.items.length - 6} more</li>}
           </ul>
         )}
-        {(chunk.due_at || chunk.url || chunk.tags.length > 0) && (
+        {(chunk.due_at || chunk.tags.length > 0) && (
           <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
             {chunk.due_at && (
               <span className="rounded-full bg-k-reminder/10 px-2 py-0.5 text-xs text-k-reminder" title={formatWhen(chunk.due_at)}>
@@ -413,7 +420,6 @@ function Card({
                 {chunk.repeat && <span title={`Repeats ${chunk.repeat}`}> ↻</span>}
               </span>
             )}
-            {chunk.url && <span className="rounded-full bg-k-link/10 px-2 py-0.5 text-xs text-k-link">{domainOf(chunk.url)}</span>}
             {chunk.tags.map((t) => (
               <span key={t} className="text-xs" style={{ color: tagColor(t, 0.85) }}>
                 #{t}
