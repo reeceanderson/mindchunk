@@ -229,7 +229,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
           />
         </Field>
 
-        {chunk.url && <LinkPreview chunk={chunk} size="lg" />}
+        <LinkField chunk={chunk} save={save} box={box} />
 
         <Pictures chunk={chunk} save={save} />
 
@@ -419,6 +419,78 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
         </button>
       </div>
     </>
+  );
+}
+
+/** The card's link: a preview with Change / Remove, or a box to paste one into. */
+function LinkField({ chunk, save, box }: { chunk: Chunk; save: (patch: Partial<Chunk>) => Promise<unknown>; box: string }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(chunk.url ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    const v = value.trim();
+    if (!v || v === chunk.url) return setEditing(false);
+    let url: URL;
+    try {
+      url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`);
+      if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) throw new Error();
+    } catch {
+      return setError("That doesn't look like a link");
+    }
+    setError(null);
+    setEditing(false);
+    // The old preview goes at once; the new one arrives in a few seconds.
+    save({ url: url.toString(), link_title: null, link_image: null });
+  };
+  const small = "rounded-lg px-2.5 py-1 text-xs text-ink-300 transition hover:bg-white/[0.06] hover:text-ink-100";
+  return (
+    <Field label="Link">
+      {chunk.url && !editing ? (
+        <div className="space-y-1.5">
+          <LinkPreview chunk={chunk} size="lg" />
+          <div className="flex justify-end gap-1">
+            <button type="button" onClick={() => (setValue(chunk.url ?? ""), setEditing(true))} className={small}>
+              Change
+            </button>
+            <button type="button" onClick={() => save({ url: null })} className={`${small} hover:text-rose-300`}>
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="flex gap-1.5"
+        >
+          <div className="relative flex-1">
+            <Link2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-500" />
+            <input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && chunk.url && (e.stopPropagation(), setEditing(false))}
+              autoFocus={editing}
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              placeholder="Paste a link"
+              aria-label="Link"
+              className={`${box} h-10 pl-9`}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={!value.trim()}
+            className="h-10 shrink-0 rounded-xl bg-accent px-3 text-sm font-medium text-white transition enabled:hover:brightness-110 disabled:bg-ink-700 disabled:text-ink-400"
+          >
+            {chunk.url ? "Save" : "Add"}
+          </button>
+        </form>
+      )}
+      {error && <p className="mt-1.5 text-xs text-rose-300">{error}</p>}
+    </Field>
   );
 }
 

@@ -224,6 +224,8 @@ export type ChunkPatch = Partial<{
   title: string;
   description: string | null;
   images: string[];
+  /** A link set by hand (null removes it). */
+  url: string | null;
   raw: string;
   kind: string;
   tags: string[];
@@ -258,10 +260,11 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
     params.push(raw);
     if (patch.description === undefined) sets.push(`description = case when raw = $${params.length} or sorted_by = 'user' then description else null end`);
     add("raw = ?", raw);
-    // A different link in the text gets a new preview.
+    // A different link in the text gets a new preview. Only a change to the link in the
+    // text counts, so editing the words keeps a link you added by hand.
     const before = await getChunk(userId, id);
     const url = firstUrl(raw);
-    if (before && before.url !== url) {
+    if (patch.url === undefined && before && firstUrl(before.raw) !== url && before.url !== url) {
       newLink = url;
       add("url = ?", url);
       sets.push("link_title = null", "link_image = null");
@@ -303,6 +306,15 @@ export async function updateChunk(userId: string, id: string, patch: ChunkPatch)
   if (patch.repeat !== undefined) add("repeat = ?", patch.repeat);
   // A series counts from its latest hand-set start.
   if (patch.due_at !== undefined || patch.repeat !== undefined) sets.push(`repeat_from = ${dueParam ?? "due_at"}`);
+  if (patch.url !== undefined) {
+    const before = await getChunk(userId, id);
+    if (before && before.url !== patch.url) {
+      newLink = patch.url;
+      add("url = ?", patch.url);
+      sets.push("link_title = null", "link_image = null");
+      await dropLinkImages(id);
+    }
+  }
   if (!sets.length) return getChunk(userId, id);
   await query(`update chunks set ${sets.join(", ")}, updated_at = now() where user_id = $1 and id = $2`, params);
   await rollRepeats(id);

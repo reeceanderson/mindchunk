@@ -28,6 +28,18 @@ export const PATCH = withUser(async (user, req, { params }: Ctx) => {
   if (typeof b.title === "string") patch.title = b.title;
   if (b.description === null || typeof b.description === "string") patch.description = b.description === null ? null : b.description.trim();
   if (Array.isArray(b.images)) patch.images = b.images.map(String);
+  if (b.url === null || b.url === "") patch.url = null;
+  else if (typeof b.url === "string") {
+    let u = b.url.trim();
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = `https://${u}`;
+    try {
+      const parsed = new URL(u);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return fail("Links must start with http:// or https://");
+      patch.url = parsed.toString().slice(0, 2000);
+    } catch {
+      return fail("That doesn't look like a link");
+    }
+  }
   if (typeof b.raw === "string") patch.raw = b.raw;
   if (typeof b.kind === "string" && (KINDS as readonly string[]).includes(b.kind)) patch.kind = b.kind;
   if (Array.isArray(b.tags)) patch.tags = b.tags.map((t) => String(t).toLowerCase().trim()).filter(Boolean);

@@ -94,6 +94,8 @@ export function useChunks() {
     const { chunk } = await api<{ chunk: Chunk }>(`/api/chunks/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
     setChunks((cs) => cs.map((c) => (c.id === id ? chunk : c)));
     if (patch.resort) refresh();
+    // A new link's preview is fetched in the background: look again soon.
+    if (patch.url) for (const ms of [3000, 8000]) setTimeout(refresh, ms);
     return chunk;
   }, [refresh]);
 
