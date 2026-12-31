@@ -108,12 +108,23 @@ function MapInner(props: Props) {
         selectable: false,
       });
     }
+    // A subtask takes the colour of the topic its top-level card hangs from.
+    const byId = new Map(chunks.map((c) => [c.id, c]));
+    const groupOf = (c: Chunk) => {
+      let top = c;
+      for (let i = 0; i < 20; i++) {
+        const up = byId.get(layout.parentOf.get(top.id) ?? "");
+        if (!up) break;
+        top = up;
+      }
+      return primaryTagOf(top);
+    };
     for (const c of chunks) {
       nodes.push({
         id: c.id,
         type: "chunk",
         position: layout.chunkPos.get(c.id) ?? { x: 0, y: 0 },
-        data: { chunk: c, dim: filtering && !matches(c), fresh: freshIds.has(c.id), selected: c.id === selectedId },
+        data: { chunk: c, group: groupOf(c), dim: filtering && !matches(c), fresh: freshIds.has(c.id), selected: c.id === selectedId },
         zIndex: c.id === selectedId ? 10 : 1,
       });
     }

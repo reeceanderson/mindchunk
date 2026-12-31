@@ -78,16 +78,17 @@ html, body {
   border: 2px solid var(--color-ink-100);
 }
 
-/* A card hangs from a rule; there is no box. The first card of a group hangs from a
-   heavy one, so the groups read as sections down the grid. */
+/* A card is outlined in its group's colour (grey without one). The first card of a group
+   has a heavy top edge, so the groups read as sections down the grid. */
 .sheet-card {
   background: var(--color-paper);
+  border: 1px solid var(--group, var(--color-ink-600));
 }
 .sheet-card > .rule {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 1px;
-  background: var(--group, var(--color-ink-100));
+  height: 0;
+  background: var(--group, var(--color-ink-600));
   transition: height 120ms ease-out;
 }
 .sheet-card > .rule[data-first] {

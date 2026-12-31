@@ -400,7 +400,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
             lifted
               ? "scale-[0.97] opacity-25 [filter:saturate(0)]"
               : nestOn === c.id
-                ? "outline-2 outline-offset-8 outline-accent"
+                ? "outline-2 outline-offset-2 outline-accent"
                 : staged
                   ? "opacity-25"
                   : dim
@@ -437,7 +437,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
         className="feed-mask scroll-thin absolute inset-0 overflow-y-auto overscroll-none px-6 pb-40 pt-[136px] max-md:px-3 max-md:pt-[calc(var(--bar-h,170px)+60px)]!"
       >
         <motion.div style={{ y: band }}>
-          <div className="grid grid-cols-1 gap-x-6 gap-y-9 max-md:gap-y-7 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 max-md:gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             <AnimatePresence initial={false} mode="popLayout">
               {front.map((x, i) => card(x, i, false))}
               {rest.length > 0 && (
@@ -518,7 +518,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
             initial={{ scale: 1 }}
             animate={{ scale: drag.over ? 0.9 : 1.02 }}
             transition={{ type: "spring", stiffness: 420, damping: 26 }}
-            className="pointer-events-none fixed left-0 top-0 z-[70] bg-paper shadow-[0_0_0_10px_#0b0b0b,0_0_0_12px_#f4f4f1,0_28px_48px_8px_rgba(0,0,0,0.8)]"
+            className="pointer-events-none fixed left-0 top-0 z-[70] bg-paper shadow-[0_28px_48px_8px_rgba(0,0,0,0.8)]"
             style={{ width: drag.w, height: drag.h, x: drag.x - drag.dx, y: drag.y - drag.dy, transformOrigin: `${drag.dx}px ${drag.dy}px` }}
           >
             <Card
@@ -751,7 +751,7 @@ function Card({
   index: number;
   /** The first card of its group hangs from a heavier rule. */
   first: boolean;
-  /** The group it sits in, which colours its rule. */
+  /** The group it sits in, which colours its outline. */
   group: string | null;
   subtasks: Chunk[];
   /** Opens a subtask's own card. */
@@ -784,9 +784,10 @@ function Card({
       // Pressed feedback straight away, well inside the 400 ms people notice (Doherty threshold).
       whileTap={{ scale: 0.985 }}
       onClick={onMenu}
-      className={`sheet-card group relative flex h-full w-full cursor-pointer flex-col text-left`}
+      style={group ? ({ "--group": tagColor(group) } as React.CSSProperties) : undefined}
+      className="sheet-card group relative flex h-full w-full cursor-pointer flex-col text-left"
     >
-      <span aria-hidden className="rule" style={group ? ({ "--group": tagColor(group) } as React.CSSProperties) : undefined} data-first={first || undefined} data-working={processing || undefined} />
+      <span aria-hidden className="rule" data-first={first || undefined} data-working={processing || undefined} />
       <button
         onClick={(e) => {
           e.stopPropagation();
@@ -794,11 +795,11 @@ function Card({
         }}
         onKeyDown={(e) => e.stopPropagation()}
         aria-label={`Actions for ${chunk.title ?? chunk.raw}`}
-        className="absolute -right-2 top-2 z-10 grid size-9 place-items-center text-ink-400 transition hover:text-accent max-md:size-11"
+        className="absolute right-1 top-2 z-10 grid size-9 place-items-center text-ink-400 transition hover:text-accent max-md:size-11"
       >
         <MoreHorizontal className="size-4" />
       </button>
-      <div ref={contentRef} className="flex flex-1 flex-col pt-3.5">
+      <div ref={contentRef} className="flex flex-1 flex-col p-4 pt-[18px]">
         <div style={{ fontSize: "calc(var(--title, 1) * 1.3125rem)" }} className={`pr-8 font-semibold leading-[1.12] tracking-[-0.022em] text-ink-100 [overflow-wrap:anywhere] ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
         {chunk.images.length > 0 && (
           <div className="mt-2.5">

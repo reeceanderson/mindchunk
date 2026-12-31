@@ -146,7 +146,7 @@ export function MiniCards({
                 onOpen(s.id, { clientX: 0, clientY: 0, preventDefault: () => {}, type: "click", currentTarget: e.currentTarget } as unknown as React.MouseEvent);
               }
             }}
-            className={`group/mini relative border border-ink-700 px-2.5 py-2 transition hover:border-ink-100 ${s.done ? "opacity-60" : ""}`}
+            className={`group/mini relative border border-[var(--group,var(--color-ink-700))] px-2.5 py-2 transition hover:bg-ink-800 ${s.done ? "opacity-60" : ""}`}
           >
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
@@ -213,7 +213,7 @@ export function MiniCards({
             e.stopPropagation();
             onMore(e);
           }}
-          className="w-full rounded-xl border border-dashed border-ink-100/10 py-1.5 text-xs text-ink-400 transition hover:border-ink-100/25 hover:text-ink-100"
+          className="w-full rounded-xl border border-dashed border-[var(--group,var(--color-ink-700))] py-1.5 text-xs text-ink-400 transition hover:text-ink-100"
         >
           +{subtasks.length - max} more subtask{subtasks.length - max === 1 ? "" : "s"}
         </button>

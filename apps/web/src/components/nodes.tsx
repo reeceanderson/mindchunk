@@ -21,7 +21,7 @@ function Center() {
 
 export type HubNodeT = Node<{ label: string; count: number }, "hub">;
 export type TagNodeT = Node<{ tag: string; count: number; dim: boolean }, "tag">;
-export type ChunkNodeT = Node<{ chunk: Chunk; dim: boolean; fresh: boolean; selected: boolean; carried?: boolean }, "chunk">;
+export type ChunkNodeT = Node<{ chunk: Chunk; /** The topic it hangs from; colours its outline. */ group: string; dim: boolean; fresh: boolean; selected: boolean; carried?: boolean }, "chunk">;
 
 export const HubNode = memo(function HubNode({ data }: NodeProps<HubNodeT>) {
   return (
@@ -58,7 +58,7 @@ export const TagNode = memo(function TagNode({ data }: NodeProps<TagNodeT>) {
 });
 
 export const ChunkNode = memo(function ChunkNode({ data }: NodeProps<ChunkNodeT>) {
-  const { chunk, dim, fresh, selected, carried } = data;
+  const { chunk, group, dim, fresh, selected, carried } = data;
   const meta = kindMeta(chunk.kind);
   const Icon = meta.icon;
   const now = useNow();
@@ -85,8 +85,9 @@ export const ChunkNode = memo(function ChunkNode({ data }: NodeProps<ChunkNodeT>
       )}
       <div
         className={`relative overflow-hidden rounded-2xl border bg-ink-850/95 px-3.5 py-3 transition-[border-color,box-shadow] duration-300 ${
-          selected ? "border-ink-100 ring-1 ring-ink-100" : carried ? "border-accent/50 ring-4 ring-accent/10" : "border-ink-700 hover:border-ink-100"
+          selected ? "border-ink-100 ring-1 ring-ink-100" : carried ? "border-accent/50 ring-4 ring-accent/10" : ""
         }`}
+        style={selected || carried ? undefined : { borderColor: tagColor(group) }}
       >
         <div className="mb-1 flex items-center gap-1.5 text-[11px]" style={{ color: meta.color }}>
           {processing ? <Loader2 className="size-3 animate-spin" /> : <Icon className="size-3" />}
