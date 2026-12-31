@@ -127,7 +127,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
             animate={{ y: -(typeof window === "undefined" ? 400 : window.innerHeight * 0.45), opacity: [1, 1, 0], scale: [1, 0.7, 0.2] }}
             transition={{ duration: 0.9, ease: [0.5, 0, 0.2, 1] }}
             onAnimationComplete={() => setComets((cs) => cs.filter((x) => x.id !== c.id))}
-            className="absolute bottom-10 max-w-sm truncate rounded-full bg-accent px-4 py-2 text-sm text-white shadow-[0_0_40px] shadow-accent"
+            className="absolute bottom-10 max-w-sm truncate rounded-none bg-accent px-4 py-2 text-sm text-paper "
           >
             {c.text}
           </motion.div>
@@ -145,13 +145,13 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
               className="mb-2 flex justify-center"
             >
               {error ? (
-                <span className="rounded-full border border-rose-400/30 bg-rose-500/10 px-3 py-1 text-xs text-rose-200">{error}</span>
+                <span className="rounded-none border border-rose-400/30 bg-rose-500/10 px-3 py-1 text-xs text-rose-200">{error}</span>
               ) : hint ? (
                 <motion.span
                   key={hint.label}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs"
+                  className="flex items-center gap-1.5 rounded-none border px-3 py-1 text-xs"
                   style={{ color: hint.color, borderColor: `${hint.color}44`, background: `${hint.color}14` }}
                 >
                   <hint.icon className="size-3.5" />
@@ -176,18 +176,18 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
                   <img
                     src={p.preview}
                     alt=""
-                    className={`size-16 rounded-xl border object-cover shadow-lg shadow-black/40 ${p.error ? "border-rose-400/60 opacity-50" : "border-white/10"}`}
+                    className={`size-16 rounded-xl border object-cover ${p.error ? "border-rose-400/60 opacity-50" : "border-ink-100/10"}`}
                     title={p.error}
                   />
                   {!p.id && !p.error && (
                     <span className="absolute inset-0 grid place-items-center rounded-xl bg-black/40">
-                      <Loader2 className="size-4 animate-spin text-white" />
+                      <Loader2 className="size-4 animate-spin text-paper" />
                     </span>
                   )}
-                  {p.error && <span className="absolute inset-x-0 bottom-0 truncate rounded-b-xl bg-rose-500/80 px-1 text-center text-[10px] text-white">{p.error}</span>}
+                  {p.error && <span className="absolute inset-x-0 bottom-0 truncate rounded-b-xl bg-rose-500/80 px-1 text-center text-[10px] text-paper">{p.error}</span>}
                   <button
                     onClick={() => removePic(p.key)}
-                    className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-full border border-white/10 bg-ink-800 text-ink-200 shadow transition hover:bg-ink-700 hover:text-white"
+                    className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-none border border-ink-100/10 bg-ink-800 text-ink-200 shadow transition hover:bg-ink-700 hover:text-paper"
                     aria-label="Remove picture"
                   >
                     <X className="size-3" />
@@ -215,7 +215,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
             setDragging(false);
             addFiles(imageFiles(e.dataTransfer.files));
           }}
-          className={`glass-strong group relative flex items-end gap-2 rounded-[24px] p-2 pl-2 max-md:rounded-[26px] max-md:bg-ink-800! shadow-2xl ${dragging ? "ring-2 ring-accent/70" : ""} shadow-black/50 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(139,123,255,0.12),0_25px_50px_-12px_rgba(0,0,0,0.6)]`}
+          className={`glass-strong group relative flex items-end gap-2 rounded-none p-2 pl-2 max-md:rounded-none ${dragging ? "ring-2 ring-accent/70" : ""}`}
         >
           <input
             ref={fileRef}
@@ -231,7 +231,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="grid size-10 shrink-0 place-items-center rounded-2xl text-ink-400 transition hover:bg-white/[0.06] hover:text-ink-100 max-md:size-11 max-md:rounded-full"
+            className="grid size-10 shrink-0 place-items-center rounded-2xl text-ink-400 transition hover:bg-ink-100/[0.06] hover:text-ink-100 max-md:size-11 max-md:rounded-none"
             aria-label="Add a picture"
             title="Add a picture (or paste / drop one)"
           >
@@ -283,7 +283,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
               whileTap={{ scale: 0.88 }}
               onClick={submit}
               disabled={(!text.trim() && !ready.length) || busy || uploading}
-              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-[#a397ff] to-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_-8px_rgba(139,123,255,0.9)] transition enabled:hover:brightness-110 disabled:from-ink-700 disabled:to-ink-700 disabled:text-ink-400 disabled:shadow-none max-md:rounded-full"
+              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-paper transition-colors enabled:hover:bg-ink-100 disabled:bg-ink-800 disabled:text-ink-600"
               aria-label="Save"
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-[18px]" />}

@@ -46,7 +46,7 @@ export default function SubtaskList({
     <div onClick={stop} onKeyDown={stop}>
       <ul className="space-y-0.5">
         {shown.map((s) => (
-          <li key={s.id} className="group/sub flex items-center gap-2 rounded-lg py-0.5 pr-1 transition hover:bg-white/[0.04]">
+          <li key={s.id} className="group/sub flex items-center gap-2 rounded-lg py-0.5 pr-1 transition hover:bg-ink-100/[0.04]">
             <button
               type="button"
               role="checkbox"
@@ -146,22 +146,16 @@ export function MiniCards({
                 onOpen(s.id, { clientX: 0, clientY: 0, preventDefault: () => {}, type: "click", currentTarget: e.currentTarget } as unknown as React.MouseEvent);
               }
             }}
-            className={`group/mini relative rounded-xl border border-white/[0.07] bg-ink-900/70 py-2 pl-3 pr-2 transition hover:border-white/20 hover:bg-ink-900 ${s.done ? "opacity-60" : ""}`}
-            style={{ boxShadow: `inset 2px 0 0 ${meta.color}` }}
+            className={`group/mini relative border border-ink-700 px-2.5 py-2 transition hover:border-ink-100 ${s.done ? "opacity-60" : ""}`}
           >
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider" style={{ color: meta.color }}>
-                  <meta.icon className="size-2.5" />
-                  {meta.label}
-                  <span className="ml-1 truncate normal-case tracking-normal text-ink-600">{relativeTime(s.created_at)}</span>
-                </div>
-                <div className={`mt-0.5 line-clamp-2 text-[13px] font-medium leading-snug ${s.done ? "text-ink-400 line-through" : "text-ink-100"}`}>{title}</div>
-                {(s.due_at || items || s.url || s.images.length > 0) && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <div className={`line-clamp-2 text-[14px] font-semibold tracking-tight leading-snug ${s.done ? "text-ink-400 line-through" : "text-ink-100"}`}>{title}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-xs text-ink-400">
+                    <span>{meta.label}</span>
                     {s.due_at && (
-                      <span className="rounded-full bg-k-reminder/10 px-1.5 py-px text-k-reminder" title={formatWhen(s.due_at)}>
-                        ⏰ {relativeTime(s.due_at)}
+                      <span className="font-semibold text-accent" title={formatWhen(s.due_at)}>
+                        {relativeTime(s.due_at)}
                       </span>
                     )}
                     {items && (
@@ -191,7 +185,6 @@ export function MiniCards({
                       </span>
                     )}
                   </div>
-                )}
               </div>
               <button
                 type="button"
@@ -202,7 +195,7 @@ export function MiniCards({
                   e.stopPropagation();
                   onToggle(s.id, !s.done);
                 }}
-                className={`grid size-5 shrink-0 place-items-center rounded-full border transition max-md:size-7 ${s.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600 text-transparent hover:border-k-task hover:text-k-task"}`}
+                className={`grid size-5 shrink-0 place-items-center rounded-none border transition max-md:size-7 ${s.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600 text-transparent hover:border-k-task hover:text-k-task"}`}
               >
                 <Check className="size-3" strokeWidth={3} />
               </button>
@@ -217,7 +210,7 @@ export function MiniCards({
             e.stopPropagation();
             onMore(e);
           }}
-          className="w-full rounded-xl border border-dashed border-white/10 py-1.5 text-xs text-ink-400 transition hover:border-white/25 hover:text-ink-100"
+          className="w-full rounded-xl border border-dashed border-ink-100/10 py-1.5 text-xs text-ink-400 transition hover:border-ink-100/25 hover:text-ink-100"
         >
           +{subtasks.length - max} more subtask{subtasks.length - max === 1 ? "" : "s"}
         </button>

@@ -41,13 +41,13 @@ export default function DropChoice({ x, y, title, options, onDismiss }: { x: num
       role="menu"
       aria-label={title}
     >
-      <div className="truncate px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-400">{title}</div>
+      <div className="truncate px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-ink-400">{title}</div>
       {options.map((o) => (
         <button
           key={o.label}
           role="menuitem"
           onClick={o.onPick}
-          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm text-ink-100 outline-none transition hover:bg-white/[0.06] focus-visible:bg-white/[0.08]"
+          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm text-ink-100 outline-none transition hover:bg-ink-100/[0.06] focus-visible:bg-ink-100/[0.08]"
         >
           <o.icon className="size-4 shrink-0 text-ink-300" />
           <span className="min-w-0 flex-1 truncate">{o.label}</span>

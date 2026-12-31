@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronRight, ImagePlus, Link2, Loader2, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, ImagePlus, Link2, Loader2, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import type { Chunk, ChunkLink } from "./useChunks";
 import { useIsPhone } from "./useIsPhone";
 import Sheet from "./Sheet";
@@ -49,7 +49,7 @@ const at = (date: Date, hhmm: string) => {
 function WhenField({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>) => void }) {
   const start = chunk.due_at ? new Date(chunk.due_at) : null;
   const end = chunk.ends_at ? new Date(chunk.ends_at) : null;
-  const input = "h-9 rounded-lg border border-ink-700 bg-ink-900 px-2.5 text-sm text-ink-200 outline-none [color-scheme:dark] focus:border-accent/60";
+  const input = "h-9 rounded-lg border border-ink-700 bg-ink-900 px-2.5 text-sm text-ink-200 outline-none [color-scheme:light] focus:border-ink-100";
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
@@ -81,7 +81,7 @@ function WhenField({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>
               type="checkbox"
               checked={chunk.all_day}
               onChange={(e) => save({ all_day: e.target.checked, due_at: at(start, "09:00").toISOString(), ends_at: null })}
-              className="accent-[#8b7bff]"
+              className="accent-accent"
             />
             All day
           </label>
@@ -144,7 +144,7 @@ export default function DetailPanel(p: Props) {
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: 40, scale: 0.98 }}
           transition={{ type: "spring", stiffness: 320, damping: 32 }}
-          className="glass pointer-events-auto absolute right-4 top-4 z-20 flex max-h-[calc(100%-8rem)] w-[360px] flex-col rounded-3xl bg-ink-850! shadow-2xl shadow-black/50"
+          className="glass pointer-events-auto absolute right-6 top-20 z-20 flex max-h-[calc(100%-12rem)] w-[360px] flex-col rounded-3xl bg-ink-850!"
         >
           <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}:${p.chunk.description}`} {...p} chunk={p.chunk} phone={false} />
         </motion.aside>
@@ -184,22 +184,22 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
 
   const processing = chunk.status === "processing";
   const save = (patch: Partial<Chunk> & { resort?: boolean }) => onUpdate(chunk.id, patch).catch(() => {});
-  const box = `w-full rounded-xl border border-ink-700 bg-ink-900/70 px-3 text-ink-100 outline-none transition placeholder:text-ink-600 hover:border-ink-600 focus:border-accent/60 ${phone ? "text-base" : "text-sm"}`;
+  const box = `w-full rounded-xl border border-ink-700 bg-ink-900/70 px-3 text-ink-100 outline-none transition placeholder:text-ink-600 hover:border-ink-600 focus:border-ink-100 ${phone ? "text-base" : "text-sm"}`;
 
   return (
     <>
       <div className={`flex items-center gap-2 p-4 pb-3 ${phone ? "pt-1" : ""}`}>
         <div className="min-w-0 flex-1">
           <h3 className={`font-semibold tracking-tight ${phone ? "text-lg" : "text-[15px]"}`}>Edit card</h3>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px]" style={{ color: meta.color }}>
             <meta.icon className="size-3" />
-            {processing ? <span className="shimmer-text normal-case tracking-normal">sorting…</span> : meta.label}
-            <span className="truncate normal-case tracking-normal text-ink-600">· {relativeTime(chunk.created_at)} via {chunk.source}</span>
+            {processing ? <span className="shimmer-text">sorting…</span> : meta.label}
+            <span className="truncate text-ink-600">· {relativeTime(chunk.created_at)} via {chunk.source}</span>
           </div>
         </div>
         <button
           onClick={onClose}
-          className={`text-ink-400 transition hover:bg-white/5 hover:text-ink-100 ${phone ? "grid size-11 place-items-center rounded-full bg-ink-800" : "rounded-lg p-1.5"}`}
+          className={`text-ink-400 transition hover:bg-ink-100/5 hover:text-ink-100 ${phone ? "grid size-11 place-items-center rounded-none bg-ink-800" : "rounded-lg p-1.5"}`}
           aria-label="Close"
         >
           <X className="size-4" />
@@ -249,8 +249,8 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
                 <button
                   key={k}
                   onClick={() => !on && save({ kind: k })}
-                  className="flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition"
-                  style={on ? { color: m.color, borderColor: `${m.color}66`, background: `${m.color}1a` } : { color: "#9aa1ba", borderColor: "#222736" }}
+                  className="flex items-center gap-1 rounded-none border px-2.5 py-1 text-xs transition"
+                  style={on ? { color: m.color, borderColor: `${m.color}66`, background: `${m.color}1a` } : { color: "#3d3d3b", borderColor: "#d9d9d6" }}
                 >
                   <m.icon className="size-3" /> {m.label}
                 </button>
@@ -302,7 +302,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
         <Field label="Tags">
           <div className="flex flex-wrap items-center gap-1.5">
             {chunk.tags.map((t) => (
-              <span key={t} className="group flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs" style={{ color: tagColor(t), borderColor: tagColor(t, 0.3), background: tagColor(t, 0.08) }}>
+              <span key={t} className="group flex items-center gap-1 rounded-none border px-2 py-0.5 text-xs" style={{ color: tagColor(t), borderColor: tagColor(t, 0.3), background: tagColor(t, 0.08) }}>
                 #{t}
                 <button onClick={() => save({ tags: chunk.tags.filter((x) => x !== t) })} className="opacity-50 hover:opacity-100" aria-label={`Remove ${t}`}>
                   <X className="size-3" />
@@ -328,11 +328,11 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
             type="button"
             onClick={() => setShowRaw((v) => !v)}
             aria-expanded={showRaw}
-            className="flex w-full items-center gap-1.5 text-left text-[11px] font-medium uppercase tracking-wider text-ink-400 transition hover:text-ink-200"
+            className="flex w-full items-center gap-1.5 text-left text-[11px] font-medium text-ink-400 transition hover:text-ink-200"
           >
             <ChevronRight className={`size-3.5 transition ${showRaw ? "rotate-90" : ""}`} />
             What you sent
-            {!showRaw && chunk.raw && <span className="ml-1 min-w-0 flex-1 truncate font-normal normal-case tracking-normal text-ink-600">{chunk.raw}</span>}
+            {!showRaw && chunk.raw && <span className="ml-1 min-w-0 flex-1 truncate font-normal text-ink-600">{chunk.raw}</span>}
           </button>
           <AnimatePresence initial={false}>
             {showRaw && (
@@ -344,7 +344,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
                   onBlur={() => raw.trim() && raw !== chunk.raw && save({ raw: raw.trim() })}
                   rows={Math.min(8, raw.split("\n").length + 1)}
                   placeholder="Nothing (just pictures)"
-                  className="mt-2 w-full resize-none rounded-xl border border-ink-700 bg-ink-900/70 p-3 text-sm leading-relaxed text-ink-200 outline-none focus:border-accent/60"
+                  className="mt-2 w-full resize-none rounded-xl border border-ink-700 bg-ink-900/70 p-3 text-sm leading-relaxed text-ink-200 outline-none focus:border-ink-100"
                 />
                 <p className="mt-1 px-1 text-[11px] leading-snug text-ink-600">
                   This is what the AI reads. Saving it keeps the title and description you see; press <RefreshCw className="inline size-3" /> below to have the AI sort it again.
@@ -357,8 +357,8 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
         <Field label="Connected">
           <ul className="space-y-1">
             {related.map(({ link, other }) => (
-              <li key={other.id} className="group flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-white/[0.03]">
-                {link.created_by === "ai" ? <Sparkles className="size-3.5 shrink-0 text-accent" /> : <Link2 className="size-3.5 shrink-0 text-ink-400" />}
+              <li key={other.id} className="group flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-ink-100/[0.03]">
+                <Link2 className="size-3.5 shrink-0 text-ink-400" />
                 <button onClick={() => onFocus(other.id)} className="min-w-0 flex-1 text-left">
                   <div className="truncate text-sm text-ink-200">{other.title ?? other.raw}</div>
                   {link.reason && <div className="truncate text-xs text-ink-400">{link.reason}</div>}
@@ -380,7 +380,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
                     setLinking(false);
                     setLinkQuery("");
                   }}
-                  className="block w-full truncate rounded-lg px-1.5 py-1 text-left text-sm text-ink-300 hover:bg-white/5"
+                  className="block w-full truncate rounded-lg px-1.5 py-1 text-left text-sm text-ink-300 hover:bg-ink-100/5"
                 >
                   {c.title ?? c.raw}
                 </button>
@@ -394,7 +394,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
         </Field>
       </div>
 
-      <div className={`flex items-center gap-2 border-t border-white/5 p-3 ${phone ? "bg-ink-850 px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] [&>button]:h-12 [&>button]:min-w-12 [&>button]:rounded-2xl [&>button:first-child]:text-base" : ""}`}>
+      <div className={`flex items-center gap-2 border-t border-ink-100/5 p-3 ${phone ? "bg-ink-850 px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] [&>button]:h-12 [&>button]:min-w-12 [&>button]:rounded-2xl [&>button:first-child]:text-base" : ""}`}>
         {chunk.done ? (
           <button
             onClick={() => save({ done: false })}
@@ -406,7 +406,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
           <HoldButton
             label="Done (press and hold)"
             onComplete={() => save({ done: true })}
-            fill="rgba(52, 211, 153, 0.35)"
+            fill="rgba(12, 12, 12, 0.35)"
             className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-k-task/15 text-sm font-medium text-k-task transition hover:bg-k-task/25"
           >
             <Check className="size-4" /> Hold for done
@@ -455,7 +455,7 @@ function SubtaskFields({
       .filter((c) => !needle || (c.title ?? c.raw).toLowerCase().includes(needle))
       .slice(0, 6);
   }, [picking, q, chunks, chunk.id]);
-  const small = "rounded-lg px-2.5 py-1 text-xs text-ink-300 transition hover:bg-white/[0.06] hover:text-ink-100";
+  const small = "rounded-lg px-2.5 py-1 text-xs text-ink-300 transition hover:bg-ink-100/[0.06] hover:text-ink-100";
   return (
     <>
       <Field label="Subtask of">
@@ -488,7 +488,7 @@ function SubtaskFields({
                   setPicking(false);
                   setQ("");
                 }}
-                className="block w-full truncate rounded-lg px-1.5 py-1.5 text-left text-sm text-ink-300 hover:bg-white/5"
+                className="block w-full truncate rounded-lg px-1.5 py-1.5 text-left text-sm text-ink-300 hover:bg-ink-100/5"
               >
                 {c.title ?? c.raw}
               </button>
@@ -537,7 +537,7 @@ function LinkField({ chunk, save, box }: { chunk: Chunk; save: (patch: Partial<C
     // The old preview goes at once; the new one arrives in a few seconds.
     save({ url: url.toString(), link_title: null, link_image: null });
   };
-  const small = "rounded-lg px-2.5 py-1 text-xs text-ink-300 transition hover:bg-white/[0.06] hover:text-ink-100";
+  const small = "rounded-lg px-2.5 py-1 text-xs text-ink-300 transition hover:bg-ink-100/[0.06] hover:text-ink-100";
   return (
     <Field label="Link">
       {chunk.url && !editing ? (
@@ -578,7 +578,7 @@ function LinkField({ chunk, save, box }: { chunk: Chunk; save: (patch: Partial<C
           <button
             type="submit"
             disabled={!value.trim()}
-            className="h-10 shrink-0 rounded-xl bg-accent px-3 text-sm font-medium text-white transition enabled:hover:brightness-110 disabled:bg-ink-700 disabled:text-ink-400"
+            className="h-10 shrink-0 rounded-xl bg-accent px-3 text-sm font-medium text-paper transition enabled:hover:brightness-110 disabled:bg-ink-700 disabled:text-ink-400"
           >
             {chunk.url ? "Save" : "Add"}
           </button>
@@ -656,7 +656,7 @@ function Pictures({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>)
       }}
       className={`rounded-xl transition ${over ? "bg-accent/10 ring-2 ring-accent/60" : ""}`}
     >
-      <h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-400">Pictures</h4>
+      <h4 className="mb-1.5 text-[11px] font-medium text-ink-400">Pictures</h4>
       <Lightbox urls={urls} start={viewing} onClose={() => setViewing(null)} />
       <input
         ref={fileRef}
@@ -672,14 +672,14 @@ function Pictures({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>)
       <div className="grid grid-cols-4 gap-1.5">
         {chunk.images.map((id, i) => (
           <div key={id} className="group relative aspect-square">
-            <button type="button" onClick={() => setViewing(i)} className="block size-full overflow-hidden rounded-lg border border-white/10" aria-label={`View picture ${i + 1}`}>
+            <button type="button" onClick={() => setViewing(i)} className="block size-full overflow-hidden rounded-lg border border-ink-100/10" aria-label={`View picture ${i + 1}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={imageUrl(id)} alt="" loading="lazy" className="size-full bg-ink-800 object-cover transition hover:scale-105" />
             </button>
             <button
               type="button"
               onClick={() => save({ images: chunk.images.filter((x) => x !== id) })}
-              className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100 max-md:opacity-100"
+              className="absolute right-1 top-1 grid size-6 place-items-center rounded-none bg-black/60 text-paper opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100 max-md:opacity-100"
               aria-label="Remove picture"
             >
               <X className="size-3" />
@@ -687,7 +687,7 @@ function Pictures({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>)
           </div>
         ))}
         {Array.from({ length: busy }, (_, i) => (
-          <div key={`busy-${i}`} className="grid aspect-square place-items-center rounded-lg border border-white/10 bg-ink-800">
+          <div key={`busy-${i}`} className="grid aspect-square place-items-center rounded-lg border border-ink-100/10 bg-ink-800">
             <Loader2 className="size-4 animate-spin text-ink-400" />
           </div>
         ))}
@@ -711,7 +711,7 @@ function Pictures({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>)
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section>
-      <h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-400">{label}</h4>
+      <h4 className="mb-1.5 text-[11px] font-medium text-ink-400">{label}</h4>
       {children}
     </section>
   );

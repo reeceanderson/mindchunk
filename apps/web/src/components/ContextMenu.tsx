@@ -80,14 +80,14 @@ export default function ContextMenu({ menu, onClose }: { menu: MenuState; onClos
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: "spring", stiffness: 600, damping: 36 }}
       onContextMenu={(e) => e.preventDefault()}
-      className="glass fixed z-[60] min-w-52 !bg-ink-850/[0.97] max-w-72 origin-top-left rounded-2xl p-1.5 text-sm shadow-2xl shadow-black/60"
+      className="glass fixed z-[60] min-w-52 !bg-ink-850/[0.97] max-w-72 origin-top-left rounded-2xl p-1.5 text-sm"
       style={{ left: menu.x, top: menu.y }}
     >
       {menu.items.map((item, i) => {
-        if ("separator" in item) return <div key={i} className="mx-2 my-1 h-px bg-white/[0.07]" />;
+        if ("separator" in item) return <div key={i} className="mx-2 my-1 h-px bg-ink-100/[0.07]" />;
         if ("heading" in item)
           return (
-            <div key={i} className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-medium uppercase tracking-wider text-ink-400">
+            <div key={i} className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-medium text-ink-400">
               {item.heading}
             </div>
           );
@@ -107,7 +107,7 @@ export default function ContextMenu({ menu, onClose }: { menu: MenuState; onClos
                 ? isArmed
                   ? "bg-rose-500/20 text-rose-200"
                   : "text-rose-300 hover:bg-rose-500/10 focus-visible:bg-rose-500/10"
-                : "text-ink-200 hover:bg-white/[0.06] hover:text-ink-100 focus-visible:bg-white/[0.06]"
+                : "text-ink-200 hover:bg-ink-100/[0.06] hover:text-ink-100 focus-visible:bg-ink-100/[0.06]"
             }`}
           >
             {item.icon && <item.icon className="size-3.5 shrink-0 opacity-80" style={item.color ? { color: item.color } : undefined} />}

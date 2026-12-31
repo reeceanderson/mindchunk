@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useTransform, type MotionValue } from "motion/react";
-import { Archive, Bell, CalendarDays, Check, ChevronDown, LayoutGrid, Network, Search, Settings, SlidersHorizontal, X } from "lucide-react";
+import { Archive, Bell, Check, ChevronDown, LayoutGrid, Search, Settings, SlidersHorizontal, X } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import { KIND_META, KIND_ORDER, formatWhen, relativeTime } from "./kinds";
 import { useNow } from "./useNow";
@@ -31,19 +31,19 @@ type Props = {
 /** The bar's full and shrunk heights; the views start below it. */
 export const BAR_TALL = 64;
 export const BAR_SHORT = 48;
-export const BAR_TOP = 12;
+export const BAR_TOP = 0;
 
-const VIEWS: { v: View; label: string; icon: typeof Network }[] = [
-  { v: "map", label: "Map", icon: Network },
-  { v: "feed", label: "Feed", icon: LayoutGrid },
-  { v: "calendar", label: "Plan", icon: CalendarDays },
+const VIEWS: { v: View; label: string }[] = [
+  { v: "map", label: "Map" },
+  { v: "feed", label: "Feed" },
+  { v: "calendar", label: "Plan" },
 ];
 
 type Menu = { which: "kinds" | "soon"; x: number; y: number };
 
 /**
- * A floating glass bar across the top (desktop and tablet): the app's name, the three
- * views on a sliding glass pill, search, and three buttons that open small menus (kinds,
+ * A bar across the top, ruled off from the page (desktop and tablet): the app's name, the three
+ * views with a red rule under the open one, search, and three buttons that open small menus (kinds,
  * what's coming up) instead of listing everything at once, then archive and settings.
  * It shrinks as the feed scrolls under it.
  */
@@ -53,8 +53,6 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
   const shrink = useTransform(scrollY, [0, 80], [0, 1], { clamp: true });
   const height = useTransform(shrink, [0, 1], [BAR_TALL, BAR_SHORT]);
-  const radius = useTransform(shrink, [0, 1], [22, 18]);
-  const shadow = useTransform(shrink, [0, 1], ["0 18px 50px -20px rgba(0,0,0,0.55)", "0 10px 30px -12px rgba(0,0,0,0.7)"]);
   const logo = useTransform(shrink, [0, 1], [1, 0.86]);
 
   const counts = useMemo(() => {
@@ -81,7 +79,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
 
   // Big, easy-to-hit buttons (Fitts's law): 40 px tall, and the whole pill is the target.
   const iconBtn =
-    "relative grid size-10 place-items-center rounded-full text-ink-300 transition hover:bg-white/[0.08] hover:text-ink-100 active:scale-95";
+    "relative grid size-10 place-items-center rounded-none text-ink-300 transition hover:bg-ink-100/[0.08] hover:text-ink-100 active:scale-95";
 
   return (
     <>
@@ -89,37 +87,32 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
         initial={{ opacity: 0, y: -16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        style={{ height, borderRadius: radius, boxShadow: shadow, top: BAR_TOP }}
-        className="glass-strong fixed inset-x-4 z-30 flex items-center gap-2 px-2.5 max-md:hidden"
+        style={{ height, top: BAR_TOP }}
+        className="fixed inset-x-0 z-30 flex items-center gap-2 border-b-2 border-ink-100 bg-paper px-6 max-md:hidden"
       >
-        <motion.div style={{ scale: logo }} className="flex shrink-0 items-center gap-2.5 pl-1.5 pr-2">
-          <div className="relative grid size-7 place-items-center">
-            <span className="absolute inset-0 animate-breathe rounded-full bg-accent/50 blur-md" />
-            <span className="relative size-3 rounded-full bg-gradient-to-br from-white to-accent shadow-[0_0_12px_rgba(139,123,255,0.9)]" />
-          </div>
-          <span className="font-semibold tracking-tight max-lg:hidden">Mindchunk</span>
+        <motion.div style={{ scale: logo }} className="flex shrink-0 origin-left items-center">
+          <span className="text-[26px] font-bold leading-none tracking-[-0.045em]">Mindchunk</span>
         </motion.div>
 
-        {/* Views on a sliding glass pill (Forge UI animated tabs / UI Lora glass nav). */}
-        <nav aria-label="Views" className="relative flex rounded-full border border-white/[0.07] bg-black/20 p-1">
-          {VIEWS.map(({ v, label, icon: Icon }) => {
+        {/* Views as plain words; a red rule slides under the open one. */}
+        <nav aria-label="Views" className="relative flex h-full gap-7 pl-8">
+          {VIEWS.map(({ v, label }) => {
             const on = p.view === v;
             return (
               <button
                 key={v}
                 onClick={() => p.onView(v)}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${on ? "text-white" : "text-ink-300 hover:text-ink-100"}`}
+                className={`relative flex h-full items-center text-[17px] font-semibold tracking-tight transition-colors ${on ? "text-ink-100" : "text-ink-600 hover:text-ink-100"}`}
               >
                 {on && (
                   <motion.span
                     layoutId="view-glass"
-                    className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_18px_-6px_rgba(139,123,255,0.6)] backdrop-blur-md"
-                    transition={{ type: "spring", bounce: 0.25, duration: 0.55 }}
+                    className="absolute inset-x-0 -bottom-0.5 h-[5px] bg-accent"
+                    transition={{ type: "spring", stiffness: 600, damping: 44 }}
                   />
                 )}
-                <Icon className="relative z-10 size-4" />
-                <span className="relative z-10">{label}</span>
+                {label}
               </button>
             );
           })}
@@ -131,7 +124,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
         <motion.div
           layout
           transition={{ type: "spring", stiffness: 420, damping: 34 }}
-          className={`flex h-10 items-center overflow-hidden rounded-full transition-colors ${showSearch ? "w-72 border border-white/10 bg-black/25 pl-3 pr-1 focus-within:border-accent/60 max-lg:w-56" : "w-10"}`}
+          className={`flex h-10 items-center overflow-hidden rounded-none transition-colors ${showSearch ? "w-72 border-b-2 border-ink-100 pl-1 pr-0 focus-within:border-ink-100 max-lg:w-56" : "w-10"}`}
         >
           {showSearch ? (
             <>
@@ -146,7 +139,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
                 placeholder="Search everything"
                 className="h-full w-full bg-transparent px-2 text-sm outline-none placeholder:text-ink-600"
               />
-              <button onClick={() => (p.onSearch(""), setSearchOpen(false))} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-white/10 hover:text-ink-100" aria-label="Clear search">
+              <button onClick={() => (p.onSearch(""), setSearchOpen(false))} className="grid size-8 shrink-0 place-items-center rounded-none text-ink-400 hover:bg-ink-100/10 hover:text-ink-100" aria-label="Clear search">
                 <X className="size-3.5" />
               </button>
             </>
@@ -171,8 +164,8 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
         <button
           onClick={open("kinds")}
           aria-expanded={menu?.which === "kinds"}
-          className={`flex h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition active:scale-95 ${
-            kindMeta ? "border-white/20 bg-white/[0.08] text-ink-100" : "border-transparent text-ink-300 hover:bg-white/[0.08] hover:text-ink-100"
+          className={`flex h-10 items-center gap-2 rounded-none border px-3.5 text-sm transition active:scale-95 ${
+            kindMeta ? "border-ink-100/20 bg-ink-100/[0.08] text-ink-100" : "border-transparent text-ink-300 hover:bg-ink-100/[0.08] hover:text-ink-100"
           }`}
         >
           {kindMeta ? <kindMeta.icon className="size-4" style={{ color: kindMeta.color }} /> : <SlidersHorizontal className="size-4" />}
@@ -182,19 +175,19 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
 
         <button onClick={open("soon")} aria-expanded={menu?.which === "soon"} className={iconBtn} aria-label="Coming up" title="Coming up">
           <Bell className="size-[18px]" />
-          {soon > 0 && <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-k-reminder px-1 text-[10px] font-semibold text-ink-950">{soon}</span>}
+          {soon > 0 && <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-none bg-accent px-1 text-[10px] font-semibold text-paper">{soon}</span>}
         </button>
         <button onClick={p.onArchive} className={iconBtn} aria-label={`Archive (${p.archived})`} title="Archive">
           <Archive className="size-[18px]" />
           {p.archived > 0 && (
-            <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-ink-600 px-1 text-[10px] font-medium text-ink-100">
+            <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-none bg-ink-100 px-1 text-[10px] font-medium text-paper">
               {p.archived > 99 ? "99+" : p.archived}
             </span>
           )}
         </button>
         <button onClick={p.onSettings} className={iconBtn} aria-label={p.updateAvailable ? "Settings, update available" : "Settings"} title={p.updateAvailable ? "Update available" : "Settings"}>
           <Settings className="size-[18px]" />
-          {p.updateAvailable && <span className="absolute right-2 top-2 size-2 rounded-full bg-accent ring-2 ring-ink-900" />}
+          {p.updateAvailable && <span className="absolute right-2 top-2 size-2 rounded-none bg-accent ring-2 ring-ink-900" />}
         </button>
       </motion.header>
 
@@ -213,7 +206,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
                         p.onKind(k);
                         setMenu(null);
                       }}
-                      className={`flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm transition ${on ? "bg-white/[0.08] text-ink-100" : "text-ink-300 hover:bg-white/[0.05] hover:text-ink-100"}`}
+                      className={`flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm transition ${on ? "bg-ink-100/[0.08] text-ink-100" : "text-ink-300 hover:bg-ink-100/[0.05] hover:text-ink-100"}`}
                     >
                       {m ? <m.icon className="size-4" style={{ color: m.color }} /> : <LayoutGrid className="size-4 text-ink-400" />}
                       {m ? m.plural : "All kinds"}
@@ -225,7 +218,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
               </div>
             ) : (
               <div className="p-1.5">
-                <div className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-ink-400">Coming up</div>
+                <div className="px-3 pb-1 pt-2 text-[11px] font-medium text-ink-400">Coming up</div>
                 {upcoming.length === 0 ? (
                   <p className="px-3 pb-3 pt-1 text-sm text-ink-400">Nothing scheduled. Try “call mum tomorrow at 6pm”.</p>
                 ) : (
@@ -238,7 +231,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
                           setMenu(null);
                           p.onFocus(c.id, e);
                         }}
-                        className="w-full rounded-xl px-3 py-2 text-left transition hover:bg-white/[0.05]"
+                        className="w-full rounded-xl px-3 py-2 text-left transition hover:bg-ink-100/[0.05]"
                       >
                         <div className="truncate text-sm text-ink-100">{c.title ?? c.raw}</div>
                         <div className={`text-xs ${overdue ? "text-rose-300" : "text-k-reminder/90"}`} title={formatWhen(c.due_at!)}>
@@ -258,7 +251,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
   );
 }
 
-/** A small glass menu that grows out of the button that opened it (origin-aware). */
+/** A small menu that grows out of the button that opened it (origin-aware). */
 function BarMenu({ menu, onClose, children }: { menu: Menu; onClose: () => void; children: React.ReactNode }) {
   const w = menu.which === "kinds" ? 248 : 300;
   const style = placeMenu({ x: menu.x, y: menu.y }, w, 0);

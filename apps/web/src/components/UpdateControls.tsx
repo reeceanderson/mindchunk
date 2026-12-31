@@ -29,7 +29,7 @@ export default function UpdateControls({ version }: { version: VersionState }) {
   if (!info.updater) {
     return (
       <Muted>
-        To update, run <code className="rounded bg-white/5 px-1 py-0.5 font-mono text-[11px] text-ink-200">git pull && docker compose up -d --build</code> on the server. Set
+        To update, run <code className="rounded bg-ink-100/5 px-1 py-0.5 font-mono text-[11px] text-ink-200">git pull && docker compose up -d --build</code> on the server. Set
         UPDATER_TOKEN to update from here.
       </Muted>
     );

@@ -3,24 +3,22 @@ import { Bell, CalendarDays, CheckCircle2, FileText, Lightbulb, Link2, ListCheck
 export type KindMeta = { label: string; plural: string; color: string; icon: LucideIcon };
 
 export const KIND_META: Record<string, KindMeta> = {
-  note: { label: "Note", plural: "Notes", color: "#7dd3fc", icon: FileText },
-  reminder: { label: "Reminder", plural: "Reminders", color: "#fbbf24", icon: Bell },
-  event: { label: "Event", plural: "Events", color: "#2dd4bf", icon: CalendarDays },
-  task: { label: "Task", plural: "Tasks", color: "#34d399", icon: CheckCircle2 },
-  list: { label: "List", plural: "Lists", color: "#a78bfa", icon: ListChecks },
-  link: { label: "Link", plural: "Links", color: "#f472b6", icon: Link2 },
-  idea: { label: "Idea", plural: "Ideas", color: "#fb923c", icon: Lightbulb },
+  note: { label: "Note", plural: "Notes", color: "#0c0c0c", icon: FileText },
+  reminder: { label: "Reminder", plural: "Reminders", color: "#d10018", icon: Bell },
+  event: { label: "Event", plural: "Events", color: "#0c0c0c", icon: CalendarDays },
+  task: { label: "Task", plural: "Tasks", color: "#0c0c0c", icon: CheckCircle2 },
+  list: { label: "List", plural: "Lists", color: "#0c0c0c", icon: ListChecks },
+  link: { label: "Link", plural: "Links", color: "#0c0c0c", icon: Link2 },
+  idea: { label: "Idea", plural: "Ideas", color: "#0c0c0c", icon: Lightbulb },
 };
 
 export const KIND_ORDER = ["note", "reminder", "event", "task", "list", "link", "idea"];
 
 export const kindMeta = (kind: string) => KIND_META[kind] ?? KIND_META.note;
 
-/** A stable, pleasant hue for each tag name. */
-export function tagColor(tag: string, alpha = 1) {
-  let h = 0;
-  for (const c of tag) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `hsl(${h} 70% 72% / ${alpha})`;
+/** Groups are told apart by name and by where they sit, not by colour: ink, at the given strength. */
+export function tagColor(_tag: string, alpha = 1) {
+  return `rgb(12 12 12 / ${alpha})`;
 }
 
 export function relativeTime(iso: string, now = Date.now()) {

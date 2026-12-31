@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 import { Check, Loader2 } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import { CHUNK_W } from "./mapLayout";
-import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
+import { domainOf, formatWhen, kindMeta, relativeTime } from "./kinds";
 import { useNow } from "./useNow";
 
 /** Every node gets one invisible handle in its middle, so edges run centre to centre. */
@@ -27,11 +27,10 @@ export const HubNode = memo(function HubNode({ data }: NodeProps<HubNodeT>) {
   return (
     <div className="relative">
       <Center />
-      <span className="absolute inset-[-40px] animate-breathe rounded-full bg-accent/30 blur-2xl" />
-      <div className="relative grid size-28 place-items-center rounded-full border border-white/10 bg-gradient-to-br from-[#2a2560] to-ink-900 shadow-[0_0_60px_-10px] shadow-accent">
+      <div className="relative grid size-28 place-items-center rounded-full bg-accent text-paper">
         <div className="text-center">
-          <div className="text-sm font-semibold tracking-tight">{data.label}</div>
-          <div className="text-[11px] text-ink-300">{data.count} chunks</div>
+          <div className="text-base font-bold leading-tight tracking-tight">{data.label}</div>
+          <div className="text-[11px]">{data.count} chunks</div>
         </div>
       </div>
     </div>
@@ -39,7 +38,6 @@ export const HubNode = memo(function HubNode({ data }: NodeProps<HubNodeT>) {
 });
 
 export const TagNode = memo(function TagNode({ data }: NodeProps<TagNodeT>) {
-  const color = tagColor(data.tag);
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.6 }}
@@ -49,11 +47,10 @@ export const TagNode = memo(function TagNode({ data }: NodeProps<TagNodeT>) {
     >
       <Center />
       <div
-        className="flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium backdrop-blur"
-        style={{ borderColor: tagColor(data.tag, 0.35), background: tagColor(data.tag, 0.1), color }}
+        className="flex items-baseline gap-1.5 whitespace-nowrap bg-ink-100 px-3 py-1.5 text-base font-semibold tracking-tight text-paper"
       >
-        <span className="size-2 rounded-full" style={{ background: color, boxShadow: `0 0 12px ${color}` }} />#{data.tag}
-        <span className="rounded-full bg-black/30 px-1.5 text-[11px] text-ink-300">{data.count}</span>
+        {data.tag}
+        <span className="text-[11px] font-medium opacity-70">{data.count}</span>
       </div>
     </motion.div>
   );
@@ -86,14 +83,13 @@ export const ChunkNode = memo(function ChunkNode({ data }: NodeProps<ChunkNodeT>
         />
       )}
       <div
-        className={`relative overflow-hidden rounded-2xl border bg-ink-850/95 px-3.5 py-3 shadow-xl shadow-black/30 transition-[border-color,box-shadow] duration-300 ${
-          selected ? "border-white/30 ring-4 ring-white/5" : carried ? "border-accent/50 ring-4 ring-accent/10" : "border-white/[0.07] hover:border-white/15"
+        className={`relative overflow-hidden rounded-2xl border bg-ink-850/95 px-3.5 py-3 transition-[border-color,box-shadow] duration-300 ${
+          selected ? "border-ink-100 ring-1 ring-ink-100" : carried ? "border-accent/50 ring-4 ring-accent/10" : "border-ink-700 hover:border-ink-100"
         }`}
       >
-        <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: meta.color, opacity: processing ? 0.3 : 0.9 }} />
-        <div className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
+        <div className="mb-1 flex items-center gap-1.5 text-[11px]" style={{ color: meta.color }}>
           {processing ? <Loader2 className="size-3 animate-spin" /> : <Icon className="size-3" />}
-          {processing ? <span className="shimmer-text normal-case tracking-normal">sorting…</span> : meta.label}
+          {processing ? <span className="shimmer-text">sorting…</span> : meta.label}
           {chunk.done && <Check className="ml-auto size-3.5 text-k-task" />}
         </div>
         <div className={`line-clamp-2 text-[13.5px] leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>

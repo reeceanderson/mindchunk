@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, CalendarDays, Check, ChevronRight, Copy, CornerUpLeft, Pencil, Plus, RefreshCw, Repeat as RepeatIcon, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { Bell, CalendarDays, Check, ChevronRight, Copy, CornerUpLeft, Pencil, Plus, RefreshCw, Repeat as RepeatIcon, Trash2, Undo2, X } from "lucide-react";
 import type { Chunk, ChunkLink } from "./useChunks";
 import { copyText } from "./ContextMenu";
 import { formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
@@ -124,7 +124,7 @@ function Popover({ id, x, y, onClose, label, children }: { id: string; x: number
         transformOrigin: `${Math.max(0, x - pos.left)}px ${Math.max(0, y - pos.top)}px`,
         transition: "left 180ms ease-out, top 180ms ease-out",
       }}
-      className="glass-menu fixed z-50 flex max-h-[calc(100dvh-24px)] w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[22px]"
+      className="glass-menu fixed z-50 flex max-h-[calc(100dvh-24px)] w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-none"
     >
       {children}
     </motion.div>
@@ -157,7 +157,6 @@ function Description({ chunk, onDescribe, phone }: { chunk: Chunk; onDescribe: (
   if (chunk.status === "processing" || needed)
     return (
       <p className={`mt-1.5 flex items-center gap-1.5 text-ink-400 ${size}`}>
-        <Sparkles className="size-3.5 animate-pulse text-accent" />
         <span className="shimmer-text">Writing a description…</span>
       </p>
     );
@@ -209,24 +208,24 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
   const ticked = chunk.items.filter((i) => i.done).length;
 
   const text = phone ? "text-[15px]" : "text-[13px]";
-  const label = "mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-ink-400";
-  const tool = `flex flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] text-ink-300 transition hover:bg-white/[0.06] hover:text-ink-100 active:scale-[0.96] ${phone ? "h-14" : "h-12"}`;
-  const row = `flex w-full items-center gap-3 px-3 text-left text-ink-100 transition hover:bg-white/[0.04] ${phone ? "h-12 text-[15px]" : "h-9 text-[13px]"}`;
+  const label = "mb-1.5 px-1 text-[11px] font-medium text-ink-400";
+  const tool = `flex flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] text-ink-300 transition hover:bg-ink-100/[0.06] hover:text-ink-100 active:scale-[0.96] ${phone ? "h-14" : "h-12"}`;
+  const row = `flex w-full items-center gap-3 px-3 text-left text-ink-100 transition hover:bg-ink-100/[0.04] ${phone ? "h-12 text-[15px]" : "h-9 text-[13px]"}`;
 
   return (
     <div className={`scroll-thin flex min-h-0 flex-col overflow-y-auto ${phone ? "pb-[calc(env(safe-area-inset-bottom)+16px)]" : ""}`}>
       <Lightbox urls={pictures} start={viewing} onClose={() => setViewing(null)} />
       <header
         className={`px-4 pb-3 ${phone ? "pt-1" : "pt-4"}`}
-        style={{ background: `linear-gradient(180deg, ${meta.color}14, transparent)` }}
+        style={{ background: `none` }}
       >
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="flex items-center gap-1 rounded-full px-2 py-0.5 uppercase tracking-wider" style={{ color: meta.color, background: `${meta.color}1a` }}>
+          <span className="flex items-center gap-1 rounded-none px-2 py-0.5" style={{ color: meta.color, background: `${meta.color}1a` }}>
             <meta.icon className="size-3" />
             {meta.label}
           </span>
           {current && (
-            <span className="rounded-full px-2 py-0.5" style={{ color: tagColor(current), background: tagColor(current, 0.12) }}>
+            <span className="rounded-none px-2 py-0.5" style={{ color: tagColor(current), background: tagColor(current, 0.12) }}>
               #{current}
             </span>
           )}
@@ -312,7 +311,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
                   : (save({ done: true }), onToast(`Done · in the archive for ${archiveDays} days`)),
               )}
               className={tool}
-              style={{ color: "#34d399" }}
+              style={{ color: "#0c0c0c" }}
             >
               <Check className="size-[18px]" />
               Done
@@ -356,7 +355,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
                     role="checkbox"
                     aria-checked={it.done}
                     onClick={() => save({ items: chunk.items.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
-                    className={`flex w-full items-center gap-2.5 px-3 text-left transition hover:bg-white/[0.04] ${phone ? "min-h-11" : "min-h-8"} ${text}`}
+                    className={`flex w-full items-center gap-2.5 px-3 text-left transition hover:bg-ink-100/[0.04] ${phone ? "min-h-11" : "min-h-8"} ${text}`}
                   >
                     <span className={`grid shrink-0 place-items-center rounded-md border transition ${phone ? "size-5" : "size-4"} ${it.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600"}`}>
                       {it.done && <Check className="size-3" strokeWidth={3} />}
@@ -383,7 +382,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
               {related.map((r) => {
                 const m = kindMeta(r.kind);
                 return (
-                  <button key={r.id} onClick={() => onShow(r.id)} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.05] ${text}`}>
+                  <button key={r.id} onClick={() => onShow(r.id)} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-ink-100/[0.05] ${text}`}>
                     <m.icon className="size-3.5 shrink-0" style={{ color: m.color }} />
                     <span className="min-w-0 flex-1 truncate text-ink-200">{r.title ?? r.raw}</span>
                     <ChevronRight className="size-3.5 shrink-0 text-ink-600" />
@@ -419,7 +418,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
                         })}
                         className={row}
                       >
-                        <span className="size-2 shrink-0 rounded-full" style={{ background: tagColor(t) }} />
+                        <span className="size-2 shrink-0 rounded-none" style={{ background: tagColor(t) }} />
                         <span className="flex-1 truncate">#{t}</span>
                         <span className="text-xs text-ink-400">{n}</span>
                       </button>
@@ -445,7 +444,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
                         aria-label="New group name"
                         className="min-w-0 flex-1 bg-transparent text-ink-100 outline-none placeholder:text-ink-600"
                       />
-                      <button type="submit" disabled={!cleanTag(name)} className="rounded-lg bg-white/90 px-3 py-1.5 text-xs font-medium text-ink-950 disabled:opacity-40">
+                      <button type="submit" disabled={!cleanTag(name)} className="rounded-lg bg-ink-100/90 px-3 py-1.5 text-xs font-medium text-ink-950 disabled:opacity-40">
                         Create
                       </button>
                     </form>
@@ -478,7 +477,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
                   key={t}
                   onClick={() => save({ tags: chunk.tags.filter((x) => x !== t) })}
                   aria-label={`Remove tag ${t}`}
-                  className={`group flex items-center gap-1 rounded-full border px-2.5 transition hover:brightness-125 ${phone ? "h-9 text-sm" : "h-7 text-xs"}`}
+                  className={`group flex items-center gap-1 rounded-none border px-2.5 transition hover:brightness-125 ${phone ? "h-9 text-sm" : "h-7 text-xs"}`}
                   style={{ color: tagColor(t), borderColor: tagColor(t, 0.35), background: tagColor(t, 0.08) }}
                 >
                   #{t}

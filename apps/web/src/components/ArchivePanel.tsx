@@ -49,7 +49,7 @@ function Modal({ onClose, children }: { onClose: () => void; children: React.Rea
   }, [onClose]);
   return (
     <motion.div className="fixed inset-0 z-40 grid place-items-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/45" onClick={onClose} />
       <motion.div
         role="dialog"
         aria-label="Archive"
@@ -59,7 +59,7 @@ function Modal({ onClose, children }: { onClose: () => void; children: React.Rea
         transition={{ type: "spring", stiffness: 340, damping: 30 }}
         className="glass relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-3xl"
       >
-        <button onClick={onClose} className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-400 hover:bg-white/5 hover:text-ink-100" aria-label="Close">
+        <button onClick={onClose} className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-400 hover:bg-ink-100/5 hover:text-ink-100" aria-label="Close">
           <X className="size-4" />
         </button>
         {children}
@@ -112,7 +112,7 @@ function List({ chunks, onRestore, onDelete, onOpen, phone }: Props & { phone: b
                   </button>
                   <button
                     onClick={() => onRestore(c.id)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs text-ink-200 transition hover:bg-white/[0.06] ${phone ? "h-10" : "h-8"}`}
+                    className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs text-ink-200 transition hover:bg-ink-100/[0.06] ${phone ? "h-10" : "h-8"}`}
                   >
                     <RotateCcw className="size-3.5" /> Restore
                   </button>

@@ -3,13 +3,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useTransform, type MotionValue } from "motion/react";
-import { Check, CornerDownRight, FolderInput, FolderMinus, Layers, Loader2, MoreHorizontal } from "lucide-react";
+import { Check, CornerDownRight, FolderInput, FolderMinus, Layers, MoreHorizontal } from "lucide-react";
 import DropChoice from "./DropChoice";
 import { MiniCards, progressOf, subtasksOf } from "./Subtasks";
 import LinkPreview, { CardPictures } from "./LinkPreview";
 import type { Chunk } from "./useChunks";
 import type { OpenMenu } from "./ContextMenu";
-import { BorderBeam, TextShimmer, useRubberBand } from "./fx";
+import { useRubberBand } from "./fx";
 import { BAR_SHORT, BAR_TALL, BAR_TOP } from "./TopBar";
 
 type OpenMenuEvent = (e: Parameters<OpenMenu>[0]) => void;
@@ -24,7 +24,6 @@ type Props = {
   onSubtask: (id: string, parentId: string | null) => void;
   /** Ticks a subtask off (or back on). */
   onDone: (id: string, done: boolean) => void;
-  selectedId: string | null;
   /** The card whose actions are open: it stays in focus while the rest step back. */
   menuId: string | null;
   /** Where the feed's scroll position is published (the top bar shrinks with it). */
@@ -86,7 +85,7 @@ function columns() {
  * move it between cards to reorder them by importance, rest it on another card to make
  * it a subtask or start a group, or drop it on a chip to move it into that group.
  */
-export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, menuId, scrollY, onReorder, onMenu, onRetag, onToast, onItems }: Props) {
+export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrollY, onReorder, onMenu, onRetag, onToast, onItems }: Props) {
   // A subtask shows inside its parent's card, not as a card of its own (unless its parent is hidden).
   const top = useMemo(() => {
     const shown = new Set(chunks.map((c) => c.id));
@@ -110,7 +109,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
   const chipTop = useTransform(scrollY, [0, 80], [BAR_TOP + BAR_TALL + 10, BAR_TOP + BAR_SHORT + 10], { clamp: true });
   const chipTopPx = useTransform(chipTop, (v) => `${v}px`);
   // The fade under the chips moves up with them.
-  const maskTop = useTransform(chipTop, (v) => `${v + 28}px`);
+  const maskTop = useTransform(chipTop, (v) => `${v + 34}px`);
   useEffect(() => () => scrollY.set(0), [scrollY]);
 
   /** The group a chunk currently sits in, or null when it is loose. */
@@ -151,7 +150,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
   const inFocus = (x: { tag: string | null }) => !active || (active === LOOSE ? x.tag === null : x.tag === active);
   const front = shownOrder.filter(inFocus);
   const rest = active ? shownOrder.filter((x) => !inFocus(x)) : [];
-  const activeName = active === LOOSE ? "no group" : `#${active}`;
+  const activeName = active === LOOSE ? "no group" : active;
 
   // ------------------------------------------------------------------------------------
   // Drag lift. Pointer events (not the browser's drag and drop) so the card can lift and
@@ -368,6 +367,8 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
 
   const cols = columns();
   const card = ({ c, tag }: { c: Chunk; tag: string | null }, i: number, dim: boolean) => {
+    const before = [...front, ...rest][i - 1];
+    const first = !before || before.tag !== tag;
     const lifted = drag?.id === c.id;
     // Staged focus: while a card's actions are open, it stays put and the rest step back.
     const staged = !!menuId && menuId !== c.id;
@@ -378,11 +379,11 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
         layout="position"
         transition={{ layout: { type: "spring", stiffness: 380, damping: 34 } }}
         // Mask reveal: each card wipes in from the top as it scrolls into view, staggered across its row.
-        initial={{ opacity: 0, y: 28, clipPath: "inset(0% 0% 100% 0% round 20px)" }}
+        initial={{ opacity: 0, y: 28, clipPath: "inset(0% 0% 100% 0%)" }}
         whileInView={{
           opacity: 1,
           y: 0,
-          clipPath: "inset(0% 0% 0% 0% round 20px)",
+          clipPath: "inset(0% 0% 0% 0%)",
           transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: (i % cols) * 0.07 },
           transitionEnd: { clipPath: "none" },
         }}
@@ -395,25 +396,24 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
         style={{ touchAction: "pan-y" }}
       >
         <div
-          className={`h-full rounded-[20px] transition-[opacity,filter,transform] duration-300 ${
+          className={`h-full rounded-none transition-[opacity,filter,transform] duration-300 ${
             lifted
               ? "scale-[0.97] opacity-25 [filter:saturate(0)]"
               : nestOn === c.id
-                ? "scale-[1.03] ring-2 ring-accent/70 ring-offset-2 ring-offset-transparent"
+                ? "outline-2 outline-offset-8 outline-accent"
                 : staged
-                  ? "scale-[0.985] opacity-40 [filter:blur(1.5px)_saturate(0.6)]"
+                  ? "opacity-25"
                   : dim
                     ? "opacity-35 grayscale hover:opacity-80 hover:grayscale-0"
                     : menuId === c.id
-                      ? "scale-[1.015]"
+                      ? ""
                       : ""
           }`}
         >
           <Card
             chunk={c}
             index={i}
-            group={tag}
-            selected={c.id === selectedId || c.id === menuId}
+            first={first}
             subtasks={subtasksOf(all, c.id)}
             onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
             onOpen={(id, e) => onMenu(e, { type: "chunk", id })}
@@ -425,7 +425,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
     );
   };
 
-  const chip = "flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 h-9 text-sm transition backdrop-blur-xl max-md:h-10";
+  const chip = "flex h-9 shrink-0 items-baseline gap-1 px-2 pt-[7px] text-[15px] font-semibold leading-none tracking-tight transition-colors max-md:h-10 max-md:pt-[11px]";
 
   return (
     <div className="absolute inset-0">
@@ -433,10 +433,10 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
         ref={scroller}
         onScroll={(e) => scrollY.set(e.currentTarget.scrollTop)}
         style={{ "--mask-top": maskTop } as unknown as React.CSSProperties}
-        className="feed-mask scroll-thin absolute inset-0 overflow-y-auto overscroll-none px-4 pb-40 pt-[140px] max-md:px-3 max-md:pt-[calc(var(--bar-h,170px)+60px)]!"
+        className="feed-mask scroll-thin absolute inset-0 overflow-y-auto overscroll-none px-6 pb-40 pt-[136px] max-md:px-3 max-md:pt-[calc(var(--bar-h,170px)+60px)]!"
       >
         <motion.div style={{ y: band }}>
-          <div className="grid grid-cols-1 gap-4 max-md:gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-9 max-md:gap-y-7 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             <AnimatePresence initial={false} mode="popLayout">
               {front.map((x, i) => card(x, i, false))}
               {rest.length > 0 && (
@@ -448,9 +448,8 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
                   exit={{ opacity: 0 }}
                   className="col-span-full flex items-center gap-3 pt-4 text-xs text-ink-400"
                 >
-                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-white/15" />
-                  Not in {activeName}
-                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-white/15" />
+                  <span className="text-[15px] font-semibold tracking-tight text-ink-100">Not in {activeName}</span>
+                  <span className="h-px flex-1 bg-ink-100" />
                 </motion.div>
               )}
               {rest.map((x, i) => card(x, front.length + i, true))}
@@ -462,7 +461,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
       {/* Groups across the top, just under the bar. */}
       <motion.div
         style={{ "--chip-top": chipTopPx } as unknown as React.CSSProperties}
-        className="pointer-events-none absolute inset-x-0 top-[var(--chip-top)] z-20 px-4 max-md:top-[calc(var(--bar-h,170px)+var(--bar-shift,0px)+4px)]! max-md:px-3"
+        className="pointer-events-none absolute inset-x-0 top-[var(--chip-top)] z-20 px-6 max-md:top-[calc(var(--bar-h,170px)+var(--bar-shift,0px)+4px)]! max-md:px-3"
       >
         <div ref={chipRow} role="tablist" aria-label="Groups" className="scroll-none pointer-events-auto -my-2 flex gap-2 overflow-x-auto overscroll-x-none py-2">
           <motion.div style={{ x: chipBand }} className="flex gap-2">
@@ -470,9 +469,9 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
               role="tab"
               aria-selected={!active}
               onClick={() => setFocus(null)}
-              className={`${chip} ${!active ? "border-white/25 bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]" : "border-white/10 bg-ink-900/40 text-ink-300 hover:border-white/20 hover:text-ink-100"}`}
+              className={`${chip} ${!active ? "bg-ink-100 text-paper" : "text-ink-300 hover:text-accent"}`}
             >
-              All <span className="text-xs text-ink-400">{ordered.length}</span>
+              All <span className="text-[11px] font-medium opacity-70">{ordered.length}</span>
             </button>
             {groups.map((g) => {
               const tag = g.tag;
@@ -487,32 +486,12 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
                   role="tab"
                   aria-selected={on}
                   onClick={() => setFocus(on ? null : key)}
-                  animate={{ scale: hot ? 1.1 : 1, y: hot ? -2 : 0 }}
+                  animate={{ scale: hot ? 1.06 : 1 }}
                   transition={{ type: "spring", stiffness: 500, damping: 26 }}
-                  className={`${chip} ${accepts && !hot ? "ring-1 ring-white/25" : ""}`}
-                  style={
-                    tag
-                      ? {
-                          color: tagColor(tag, on || hot ? 1 : 0.9),
-                          borderColor: tagColor(tag, on || hot ? 0.75 : 0.28),
-                          background: `linear-gradient(180deg, ${tagColor(tag, on || hot ? 0.28 : 0.1)}, ${tagColor(tag, on || hot ? 0.14 : 0.04)})`,
-                          boxShadow: on || hot ? `0 6px 20px -8px ${tagColor(tag, 0.8)}, inset 0 1px 0 rgba(255,255,255,0.15)` : undefined,
-                        }
-                      : {
-                          color: on ? "#eceef7" : "#9aa1ba",
-                          borderColor: on || hot ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.1)",
-                          background: on || hot ? "rgba(255,255,255,0.12)" : "rgba(12,14,20,0.4)",
-                        }
-                  }
+                  className={`${chip} ${hot ? "bg-accent text-paper" : on ? "bg-ink-100 text-paper" : "text-ink-300 hover:text-accent"} ${accepts && !hot ? "ring-1 ring-ink-100" : ""}`}
                 >
-                  {tag ? (
-                    <>
-                      <span className="size-1.5 rounded-full" style={{ background: tagColor(tag), boxShadow: `0 0 8px ${tagColor(tag, 0.8)}` }} />#{tag}
-                    </>
-                  ) : (
-                    "No group"
-                  )}
-                  <span className="text-xs opacity-70">{g.chunks.length}</span>
+                  {tag ?? "No group"}
+                  <span className="text-[11px] font-medium opacity-70">{g.chunks.length}</span>
                 </motion.button>
               );
             })}
@@ -520,7 +499,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
             {draggedChunk && groupOf(draggedChunk) !== null && !hasLoose && (
               <button
                 data-chip={LOOSE}
-                className={`${chip} border-dashed ${chipOn === LOOSE ? "border-white/40 bg-white/10 text-ink-100" : "border-white/20 bg-ink-900/40 text-ink-300"}`}
+                className={`${chip} ${chipOn === LOOSE ? "bg-accent text-paper" : "text-ink-300 ring-1 ring-ink-100"}`}
               >
                 <FolderMinus className="size-3.5" /> No group
               </button>
@@ -534,17 +513,16 @@ export default function FeedView({ chunks, all, onSubtask, onDone, selectedId, m
         draggedChunk &&
         createPortal(
           <motion.div
-            initial={{ scale: 1, rotate: 0 }}
-            animate={{ scale: drag.over ? 0.9 : 1.05, rotate: drag.over ? 0 : -1.5 }}
+            initial={{ scale: 1 }}
+            animate={{ scale: drag.over ? 0.9 : 1.02 }}
             transition={{ type: "spring", stiffness: 420, damping: 26 }}
-            className="pointer-events-none fixed left-0 top-0 z-[70] rounded-[20px] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.12)]"
+            className="pointer-events-none fixed left-0 top-0 z-[70] bg-paper shadow-[0_0_0_10px_#fff,0_0_0_12px_#0c0c0c,0_28px_48px_8px_rgba(0,0,0,0.25)]"
             style={{ width: drag.w, height: drag.h, x: drag.x - drag.dx, y: drag.y - drag.dy, transformOrigin: `${drag.dx}px ${drag.dy}px` }}
           >
             <Card
               chunk={draggedChunk}
               index={0}
-              group={groupOf(draggedChunk)}
-              selected
+              first={false}
               subtasks={subtasksOf(all, draggedChunk.id)}
               onMenu={() => {}}
               onOpen={() => {}}
@@ -635,7 +613,7 @@ function NameGroup({ naming, onChange, onDone }: { naming: Naming; onChange: (n:
         style={{ left, top }}
       >
         <div className="mb-2 text-xs font-medium text-ink-300">Name the new group</div>
-        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-ink-900/70 px-2.5 focus-within:border-white/25">
+        <div className="flex items-center gap-1 rounded-xl border border-ink-100/10 bg-ink-900/70 px-2.5 focus-within:border-ink-100/25">
           <span style={{ color: tag ? tagColor(tag) : undefined }} className="text-sm text-ink-400">
             #
           </span>
@@ -650,13 +628,13 @@ function NameGroup({ naming, onChange, onDone }: { naming: Naming; onChange: (n:
           />
         </div>
         <div className="mt-2.5 flex justify-end gap-2">
-          <button type="button" onClick={() => onChange(null)} className="rounded-lg px-3 py-1.5 text-xs text-ink-300 hover:bg-white/5">
+          <button type="button" onClick={() => onChange(null)} className="rounded-lg px-3 py-1.5 text-xs text-ink-300 hover:bg-ink-100/5">
             Cancel
           </button>
           <button
             type="submit"
             disabled={!tag}
-            className="rounded-lg bg-white/90 px-3 py-1.5 text-xs font-medium text-ink-950 transition hover:bg-white disabled:opacity-40"
+            className="rounded-lg bg-ink-100/90 px-3 py-1.5 text-xs font-medium text-ink-950 transition hover:bg-ink-100 disabled:opacity-40"
           >
             Group
           </button>
@@ -758,8 +736,7 @@ function useFill(key: unknown, on: boolean) {
 function Card({
   chunk,
   index,
-  group,
-  selected,
+  first,
   subtasks,
   onMenu,
   onOpen,
@@ -768,9 +745,8 @@ function Card({
 }: {
   chunk: Chunk;
   index: number;
-  /** The group it sits in, shown as a line of the group's colour along its top. */
-  group: string | null;
-  selected: boolean;
+  /** The first card of its group hangs from a heavier rule. */
+  first: boolean;
   subtasks: Chunk[];
   /** Opens a subtask's own card. */
   onOpen: (id: string, e: React.MouseEvent) => void;
@@ -802,30 +778,22 @@ function Card({
       // Pressed feedback straight away, well inside the 400 ms people notice (Doherty threshold).
       whileTap={{ scale: 0.985 }}
       onClick={onMenu}
-      className={`glass-card group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[20px] text-left ${selected ? "!border-white/30" : ""}`}
+      className={`sheet-card group relative flex h-full w-full cursor-pointer flex-col text-left`}
     >
-      {/* Light catching the top edge of the glass. */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-      {processing && <BorderBeam size={90} duration={3} from={meta.color} to="#ffffff" />}
-      {group && <div aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: `linear-gradient(90deg, ${tagColor(group, 0.9)}, ${tagColor(group, 0.25)})` }} />}
-      <div ref={contentRef} className="flex flex-1 flex-col p-4">
-        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider" style={{ color: meta.color }}>
-          {processing ? <Loader2 className="size-3 animate-spin" /> : <meta.icon className="size-3" />}
-          {processing ? <TextShimmer className="normal-case tracking-normal">sorting…</TextShimmer> : meta.label}
-          <span className="ml-auto normal-case tracking-normal text-ink-600">{relativeTime(chunk.created_at)}</span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onMenu(e);
-            }}
-            onKeyDown={(e) => e.stopPropagation()}
-            aria-label={`Actions for ${chunk.title ?? chunk.raw}`}
-            className="-my-2 -mr-2 grid size-8 place-items-center rounded-full text-ink-400 transition hover:bg-white/10 hover:text-ink-100 max-md:size-11 max-md:-my-3.5 max-md:-mr-3"
-          >
-            <MoreHorizontal className="size-4" />
-          </button>
-        </div>
-        <div style={{ fontSize: "calc(var(--title, 1) * 1rem)" }} className={`font-medium leading-snug text-ink-100 [overflow-wrap:anywhere] ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
+      <span aria-hidden className="rule" data-first={first || undefined} data-working={processing || undefined} />
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onMenu(e);
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+        aria-label={`Actions for ${chunk.title ?? chunk.raw}`}
+        className="absolute -right-2 top-2 z-10 grid size-9 place-items-center text-ink-400 transition hover:text-accent max-md:size-11"
+      >
+        <MoreHorizontal className="size-4" />
+      </button>
+      <div ref={contentRef} className="flex flex-1 flex-col pt-3.5">
+        <div style={{ fontSize: "calc(var(--title, 1) * 1.3125rem)" }} className={`pr-8 font-semibold leading-[1.12] tracking-[-0.022em] text-ink-100 [overflow-wrap:anywhere] ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
         {chunk.images.length > 0 && (
           <div className="mt-2.5">
             <CardPictures images={chunk.images} />
@@ -848,7 +816,7 @@ function Card({
                   onKeyDown={(e) => e.stopPropagation()}
                   role="checkbox"
                   aria-checked={it.done}
-                  className="flex w-full items-center gap-2 rounded-md py-0.5 text-left text-sm transition hover:bg-white/[0.04] max-md:min-h-9 max-md:text-[15px]"
+                  className="flex w-full items-center gap-2 rounded-md py-0.5 text-left text-sm transition hover:bg-ink-100/[0.04] max-md:min-h-9 max-md:text-[15px]"
                 >
                   <span className={`grid size-3.5 shrink-0 place-items-center rounded border transition max-md:size-5 ${it.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600"}`}>
                     {it.done && <Check className="size-2.5 max-md:size-3.5" strokeWidth={3} />}
@@ -865,26 +833,30 @@ function Card({
             <MiniCards subtasks={subtasks} onToggle={onDone} onOpen={onOpen} onMore={(e) => onMenu(e)} />
           </div>
         )}
-        {(chunk.due_at || chunk.tags.length > 0 || subtasks.length > 0) && (
-          <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
-            {chunk.due_at && (
-              <span className="rounded-full bg-k-reminder/10 px-2 py-0.5 text-xs text-k-reminder" title={formatWhen(chunk.due_at)}>
-                ⏰ {relativeTime(chunk.due_at)}
-                {chunk.repeat && <span title={`Repeats ${chunk.repeat}`}> ↻</span>}
-              </span>
-            )}
-            {subtasks.length > 0 && (
-              <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-xs text-ink-300" title="Subtasks done">
-                {progressOf(subtasks).done}/{subtasks.length}
-              </span>
-            )}
-            {chunk.tags.map((t) => (
-              <span key={t} className="text-xs" style={{ color: tagColor(t, 0.85) }}>
-                #{t}
-              </span>
-            ))}
-          </div>
-        )}
+        {/* One line of facts: group, kind, time. Only a due time is in red. */}
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-3 text-[13px] leading-tight text-ink-400">
+          {processing ? (
+            <span className="text-accent">Sorting…</span>
+          ) : (
+            <>
+              {chunk.tags.length > 0 && <span className="font-semibold text-ink-100">{chunk.tags.join(", ")}</span>}
+              <span>{meta.label}</span>
+            </>
+          )}
+          {subtasks.length > 0 && (
+            <span title="Subtasks done">
+              {progressOf(subtasks).done} of {subtasks.length} done
+            </span>
+          )}
+          {chunk.due_at ? (
+            <span className="font-semibold text-accent" title={formatWhen(chunk.due_at)}>
+              {relativeTime(chunk.due_at)}
+              {chunk.repeat && <span title={`Repeats ${chunk.repeat}`}> ↻</span>}
+            </span>
+          ) : (
+            <span>{relativeTime(chunk.created_at)}</span>
+          )}
+        </div>
       </div>
     </motion.div>
   );

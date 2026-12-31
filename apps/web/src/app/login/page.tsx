@@ -72,12 +72,11 @@ export default function LoginPage() {
 
   return (
     <main className="app-backdrop relative flex h-full items-center justify-center overflow-hidden px-6">
-      <Orbs />
       <motion.div
         initial={{ opacity: 0, y: 16, filter: "blur(8px)" }}
         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        className="glass relative w-full max-w-sm rounded-3xl p-8 shadow-2xl shadow-black/40"
+        className="glass relative w-full max-w-sm rounded-3xl p-8"
       >
         <div className="mb-8 flex items-center gap-3">
           <Logo />
@@ -99,7 +98,7 @@ export default function LoginPage() {
               className="space-y-3"
             >
               <label className="block text-sm text-ink-300">Email</label>
-              <div className="flex items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 focus-within:border-accent/70 focus-within:ring-4 focus-within:ring-accent/10 transition">
+              <div className="flex items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 focus-within:border-ink-100 transition">
                 <Mail className="size-4 text-ink-400" />
                 <input
                   autoFocus
@@ -113,7 +112,7 @@ export default function LoginPage() {
               </div>
               <button
                 disabled={busy}
-                className="group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-medium text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+                className="group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-medium text-paper transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
               >
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <>Send me a code <ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></>}
               </button>
@@ -146,7 +145,7 @@ export default function LoginPage() {
                     onKeyDown={(e) => {
                       if (e.key === "Backspace" && !d && i > 0) boxes.current[i - 1]?.focus();
                     }}
-                    className="h-13 w-11 rounded-xl border border-ink-700 bg-ink-900 text-center font-mono text-xl outline-none transition focus:border-accent/70 focus:ring-4 focus:ring-accent/10"
+                    className="h-13 w-11 rounded-xl border border-ink-700 bg-ink-900 text-center font-mono text-xl outline-none transition focus:border-ink-100"
                   />
                 ))}
               </div>
@@ -180,31 +179,6 @@ export default function LoginPage() {
 }
 
 function Logo() {
-  return (
-    <div className="relative grid size-10 place-items-center">
-      <span className="absolute inset-0 animate-breathe rounded-full bg-accent/40 blur-md" />
-      <span className="relative size-4 rounded-full bg-gradient-to-br from-white to-accent shadow-[0_0_20px] shadow-accent" />
-    </div>
-  );
+  return <span aria-hidden className="size-10 rounded-full bg-accent" />;
 }
 
-/** Slowly drifting colour fields behind the card. */
-function Orbs() {
-  const orbs = [
-    { c: "bg-accent/25", s: "size-[420px]", x: [-180, -120, -180], y: [-140, -60, -140], d: 18 },
-    { c: "bg-sky-400/15", s: "size-[360px]", x: [200, 140, 200], y: [120, 40, 120], d: 22 },
-    { c: "bg-pink-400/10", s: "size-[300px]", x: [120, 200, 120], y: [-200, -150, -200], d: 26 },
-  ];
-  return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      {orbs.map((o, i) => (
-        <motion.div
-          key={i}
-          className={`absolute rounded-full blur-3xl ${o.c} ${o.s}`}
-          animate={{ x: o.x, y: o.y }}
-          transition={{ duration: o.d, repeat: Infinity, ease: "easeInOut" }}
-        />
-      ))}
-    </div>
-  );
-}

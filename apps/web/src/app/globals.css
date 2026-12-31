@@ -1,34 +1,44 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/base.css";
 
+/* Swiss / International Typographic Style: paper, ink and one red. Structure comes from
+   the grid, rules and type size, so nothing here needs a box, a shadow or a gradient.
+   Red is kept for time and for the thing to press. */
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-grotesk), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-ink-950: #07080c;
-  --color-ink-900: #0c0e14;
-  --color-ink-850: #11141c;
-  --color-ink-800: #161a24;
-  --color-ink-700: #222736;
-  --color-ink-600: #31384b;
-  --color-ink-400: #6b7390;
-  --color-ink-300: #9aa1ba;
-  --color-ink-200: #c9cde0;
-  --color-ink-100: #eceef7;
+  --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0;
+  --radius-xl: 0; --radius-2xl: 0; --radius-3xl: 0;
 
-  --color-accent: #8b7bff;
-  --color-accent-soft: #8b7bff33;
+  /* The scale runs from paper (950) to ink (100). */
+  --color-paper: #ffffff;
+  --color-ink-950: #ffffff;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #ffffff;
+  --color-ink-800: #f3f3f1;
+  --color-ink-700: #d9d9d6;
+  --color-ink-600: #767673;
+  --color-ink-400: #5c5c59;
+  --color-ink-300: #3d3d3b;
+  --color-ink-200: #222220;
+  --color-ink-100: #0c0c0c;
 
-  --color-k-note: #7dd3fc;
-  --color-k-reminder: #fbbf24;
-  --color-k-event: #2dd4bf;
-  --color-k-task: #34d399;
-  --color-k-list: #a78bfa;
-  --color-k-link: #f472b6;
-  --color-k-idea: #fb923c;
+  --color-accent: #e2001a;
+  --color-accent-soft: #e2001a22;
+  --color-rose-200: #b80015;
+  --color-rose-300: #c80017;
+  --color-rose-400: #e2001a;
+
+  --color-k-note: #0c0c0c;
+  --color-k-reminder: #d10018;
+  --color-k-event: #0c0c0c;
+  --color-k-task: #0c0c0c;
+  --color-k-list: #0c0c0c;
+  --color-k-link: #0c0c0c;
+  --color-k-idea: #0c0c0c;
 
   --animate-shimmer: shimmer 1.6s linear infinite;
-  --animate-breathe: breathe 5s ease-in-out infinite;
 }
 
 @keyframes shimmer {
@@ -36,105 +46,68 @@
   to { background-position: -200% 0; }
 }
 
-@keyframes breathe {
-  0%, 100% { transform: scale(1); opacity: 0.55; }
-  50% { transform: scale(1.18); opacity: 0.9; }
-}
-
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html, body {
   background: var(--color-ink-950);
   color: var(--color-ink-100);
+  /* The face is drawn tight for headlines; small text needs a little air back. */
+  letter-spacing: 0.012em;
 }
 
 ::selection {
   background: var(--color-accent-soft);
 }
 
-/* Faint grain + vignette behind everything. */
 .app-backdrop {
-  background:
-    radial-gradient(1200px 700px at 50% 45%, #15133a 0%, transparent 60%),
-    radial-gradient(900px 600px at 85% 110%, #0c2332 0%, transparent 60%),
-    var(--color-ink-950);
-}
-/* Fine grain over the colour, so the glass reads as a material and the gradients don't band. */
-.grain {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.07;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
+  background: var(--color-paper);
 }
 
-/* Glass with depth: a translucent pane over the ambient colour, a bright top edge where
-   light catches it, and a soft shadow underneath. */
+/* Panels are paper with a rule round them. Only things that float over the page
+   (menus, the capture bar) get the heavy rule. */
 .glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)), color-mix(in oklab, var(--color-ink-850) 72%, transparent);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 20px 50px -24px rgba(0, 0, 0, 0.6);
+  background: var(--color-paper);
+  border: 1px solid var(--color-ink-100);
 }
-/* The top bar and menus: more blur, a brighter rim. */
-.glass-strong {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)), color-mix(in oklab, var(--color-ink-900) 60%, transparent);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 24px 60px -24px rgba(0, 0, 0, 0.7);
-}
-/* Menus and popovers: still glass at the rim, but dense enough that the cards behind
-   don't compete with what's written on them. */
+.glass-strong,
 .glass-menu {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015)), color-mix(in oklab, var(--color-ink-900) 90%, transparent);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 30px 70px -20px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
-}
-/* A feed card: a pane of glass that lifts on hover. */
-.glass-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015) 40%), color-mix(in oklab, var(--color-ink-850) 66%, transparent);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 30px -18px rgba(0, 0, 0, 0.65);
-  transition: box-shadow 300ms ease, border-color 300ms ease;
-}
-.glass-card:hover {
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 4px rgba(0, 0, 0, 0.3), 0 26px 50px -22px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(139, 123, 255, 0.08);
+  background: var(--color-paper);
+  border: 2px solid var(--color-ink-100);
 }
 
-/* Border beam (Vengeance UI): a short gradient travelling round the border. */
-.border-beam {
-  border: calc(var(--border-width) * 1px) solid transparent;
-  mask: linear-gradient(transparent, transparent), linear-gradient(white, white);
-  mask-clip: padding-box, border-box;
-  mask-composite: intersect;
-  -webkit-mask-composite: source-in;
+/* A card hangs from a rule; there is no box. The first card of a group hangs from a
+   heavy one, so the groups read as sections down the grid. */
+.sheet-card {
+  background: var(--color-paper);
 }
-.border-beam::after {
-  content: "";
+.sheet-card > .rule {
   position: absolute;
-  aspect-ratio: 1;
-  width: calc(var(--size) * 1px);
-  background: linear-gradient(to left, var(--color-from), var(--color-to), transparent);
-  offset-anchor: 90% 50%;
-  offset-path: rect(0 auto auto 0 round calc(var(--size) * 1px));
-  animation: border-beam calc(var(--duration) * 1s) infinite linear;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: var(--color-ink-100);
+  transition: height 120ms ease-out;
 }
-@keyframes border-beam {
-  100% { offset-distance: 100%; }
+.sheet-card > .rule[data-first] {
+  height: 5px;
+}
+.sheet-card:hover > .rule {
+  height: 5px;
+}
+.sheet-card > .rule[data-working] {
+  height: 5px;
+  background: linear-gradient(90deg, var(--color-accent) 40%, var(--color-ink-700) 40%);
+  background-size: 250% 100%;
+  animation: working 1.1s linear infinite;
+}
+@keyframes working {
+  from { background-position: 100% 0; }
+  to { background-position: -66% 0; }
 }
 
 .shimmer-text {
-  background: linear-gradient(90deg, var(--color-ink-400) 0%, var(--color-ink-100) 50%, var(--color-ink-400) 100%);
+  background: linear-gradient(90deg, var(--color-ink-600) 0%, var(--color-ink-100) 50%, var(--color-ink-600) 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -226,20 +199,10 @@ html, body {
 /* The feed fades out under the top bar and the group chips instead of sliding hard
    beneath them, and softly into the capture bar at the bottom. */
 .feed-mask {
-  mask-image: linear-gradient(to bottom, transparent 0, transparent var(--mask-top, 100px), #000 calc(var(--mask-top, 100px) + 48px), #000 calc(100% - 90px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, transparent var(--mask-top, 100px), #000 calc(var(--mask-top, 100px) + 14px), #000 calc(100% - 90px), transparent 100%);
 }
 @media (max-width: 767px) {
   .feed-mask {
-    mask-image: linear-gradient(to bottom, transparent 0, transparent calc(var(--bar-h, 170px) + var(--bar-shift, 0px) + 40px), #000 calc(var(--bar-h, 170px) + var(--bar-shift, 0px) + 78px), #000 calc(100% - 120px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, transparent calc(var(--bar-h, 170px) + var(--bar-shift, 0px) + 46px), #000 calc(var(--bar-h, 170px) + var(--bar-shift, 0px) + 54px), #000 calc(100% - 120px), transparent 100%);
   }
-}
-
-/* The light sweep across a toast (UI Lora glass toast). */
-.toast-sweep {
-  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
-  transform: translateX(-100%);
-  animation: toast-sweep 1.4s ease-out 0.15s 1 forwards;
-}
-@keyframes toast-sweep {
-  to { transform: translateX(100%); }
 }

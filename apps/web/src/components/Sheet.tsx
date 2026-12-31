@@ -51,12 +51,12 @@ export default function Sheet({
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0, bottom: 0.6 }}
         onDragEnd={(_, info) => (info.offset.y > 90 || info.velocity.y > 500) && onClose()}
-        className={`absolute inset-x-0 bottom-0 flex flex-col rounded-t-[28px] border-t border-ink-600 bg-ink-850 shadow-2xl shadow-black/60 ${
+        className={`absolute inset-x-0 bottom-0 flex flex-col rounded-none border-t border-ink-600 bg-ink-850 ${
           full ? "top-[calc(env(safe-area-inset-top)+44px)]" : "max-h-[calc(100%-env(safe-area-inset-top)-44px)]"
         }`}
       >
         <div onPointerDown={(e) => drag.start(e)} className="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center">
-          <span className="h-1.5 w-10 rounded-full bg-ink-600" />
+          <span className="h-1.5 w-10 rounded-none bg-ink-600" />
         </div>
         {children}
       </motion.section>

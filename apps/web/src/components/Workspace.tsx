@@ -7,7 +7,6 @@ import { useChunks, api, type Chunk } from "./useChunks";
 import MindMap from "./MindMap";
 import CaptureBar from "./CaptureBar";
 import TopBar from "./TopBar";
-import { AmbientBackground } from "./fx";
 import PhoneBar from "./PhoneBar";
 import { saveView, type View } from "./views";
 import DetailPanel from "./DetailPanel";
@@ -143,7 +142,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
 
   return (
     <main className="app-backdrop relative h-full w-full overflow-hidden">
-      <AmbientBackground />
       <AnimatePresence mode="wait">
         {view === "map" ? (
           <motion.div key="map" className="absolute inset-0" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35 }}>
@@ -186,7 +184,6 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
               all={chunks}
               onSubtask={subtask}
               onDone={setDone}
-              selectedId={selectedId}
               menuId={actions?.id ?? null}
               scrollY={scrollY}
               onReorder={(ids) => reorder(ids).catch(() => say("Couldn't save that order"))}
@@ -294,9 +291,8 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
             animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
             exit={{ opacity: 0, y: 8, scale: 0.95, filter: "blur(4px)" }}
             transition={{ type: "spring", stiffness: 420, damping: 30 }}
-            className="glass-strong pointer-events-none fixed bottom-28 left-1/2 z-[60] -translate-x-1/2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-medium text-ink-100"
+            className="glass-strong pointer-events-none fixed bottom-28 left-1/2 z-[60] -translate-x-1/2 overflow-hidden rounded-none px-5 py-2.5 text-sm font-medium text-ink-100"
           >
-            <span aria-hidden className="toast-sweep absolute inset-0" />
             <span className="relative">{toast.text}</span>
           </motion.div>
         )}

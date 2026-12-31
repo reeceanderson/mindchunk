@@ -22,7 +22,7 @@ type Props = {
  * action runs when it reaches the end. Letting go early drains it. Works with a
  * pointer, a finger, and Enter or Space.
  */
-export default function HoldButton({ onComplete, onShortPress, className = "", style, fill = "rgba(52, 211, 153, 0.28)", buttonRef, label, children }: Props) {
+export default function HoldButton({ onComplete, onShortPress, className = "", style, fill = "rgba(12, 12, 12, 0.28)", buttonRef, label, children }: Props) {
   const [holding, setHolding] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const done = useRef(false);

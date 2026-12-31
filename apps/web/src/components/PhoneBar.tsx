@@ -75,7 +75,7 @@ export default function PhoneBar(p: Props) {
         className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-ink-950 from-70% to-transparent px-4 pb-3 pt-[calc(env(safe-area-inset-top)+12px)] md:hidden"
       >
         <div className="pointer-events-auto flex items-center gap-2">
-          <motion.h1 style={{ opacity: titleFade, scale: titleScale }} className="flex-1 origin-left text-[28px] font-bold tracking-tight">
+          <motion.h1 style={{ opacity: titleFade, scale: titleScale }} className="flex-1 origin-left text-[34px] font-bold leading-none tracking-[-0.045em]">
             {TITLES[p.view]}
           </motion.h1>
           <button
@@ -85,19 +85,19 @@ export default function PhoneBar(p: Props) {
             }}
             aria-label={searching ? "Close search" : "Search"}
             aria-expanded={searching}
-            className="grid size-11 place-items-center rounded-full border border-ink-700 bg-ink-850 text-ink-200"
+            className="grid size-11 place-items-center rounded-none border border-ink-700 bg-ink-850 text-ink-200"
           >
             {searching ? <X className="size-[18px]" /> : <Search className="size-[18px]" />}
           </button>
           <button
             onClick={() => setFilters(true)}
             aria-label={(activeFilters ? `Filters, ${activeFilters} on` : "Filters") + (p.updateAvailable ? ", update available" : "")}
-            className="relative grid size-11 place-items-center rounded-full border border-ink-700 bg-ink-850 text-ink-200"
+            className="relative grid size-11 place-items-center rounded-none border border-ink-700 bg-ink-850 text-ink-200"
           >
             <SlidersHorizontal className="size-[18px]" />
-            {p.updateAvailable && <span className="absolute bottom-0.5 right-0.5 size-2.5 rounded-full bg-accent ring-2 ring-ink-850" />}
+            {p.updateAvailable && <span className="absolute bottom-0.5 right-0.5 size-2.5 rounded-none bg-accent ring-2 ring-ink-850" />}
             {activeFilters > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-ink-950">{activeFilters}</span>
+              <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-none bg-accent text-[11px] font-semibold text-ink-950">{activeFilters}</span>
             )}
           </button>
         </div>
@@ -110,7 +110,7 @@ export default function PhoneBar(p: Props) {
               exit={{ height: 0, opacity: 0 }}
               className="pointer-events-auto overflow-hidden"
             >
-              <div className="mt-3 flex h-11 items-center gap-2 rounded-xl border border-ink-700 bg-ink-850 px-3 focus-within:border-accent/60">
+              <div className="mt-3 flex h-11 items-center gap-2 rounded-xl border border-ink-700 bg-ink-850 px-3 focus-within:border-ink-100">
                 <Search className="size-4 text-ink-400" />
                 <input
                   autoFocus
@@ -125,17 +125,17 @@ export default function PhoneBar(p: Props) {
           )}
         </AnimatePresence>
 
-        <div role="tablist" aria-label="View" className="pointer-events-auto mt-3 grid grid-cols-3 gap-1 rounded-[14px] border border-ink-700 bg-ink-850 p-1">
+        <div role="tablist" aria-label="View" className="pointer-events-auto mt-3 grid grid-cols-3 gap-1 rounded-none border border-ink-700 bg-ink-850 p-1">
           {(["map", "feed", "calendar"] as const).map((v) => (
             <button
               key={v}
               role="tab"
               aria-selected={p.view === v}
               onClick={() => p.onView(v)}
-              className="relative z-10 h-9 rounded-[10px] text-sm font-medium text-ink-300 transition aria-selected:font-semibold aria-selected:text-ink-100"
+              className="relative z-10 h-9 rounded-none text-sm font-medium text-ink-300 transition aria-selected:font-semibold aria-selected:text-paper"
             >
               {p.view === v && (
-                <motion.span layoutId="phone-view-pill" className="absolute inset-0 -z-10 rounded-[10px] bg-ink-700" transition={{ type: "spring", stiffness: 500, damping: 35 }} />
+                <motion.span layoutId="phone-view-pill" className="absolute inset-0 -z-10 rounded-none bg-ink-100" transition={{ type: "spring", stiffness: 500, damping: 35 }} />
               )}
               {TITLES[v]}
             </button>
@@ -172,7 +172,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
     <button
       onClick={onClick}
       aria-pressed={on}
-      className={`h-[34px] shrink-0 rounded-full px-3.5 text-[13px] transition ${on ? "bg-ink-100 font-semibold text-ink-950" : "border border-ink-700 bg-ink-850 text-ink-200"}`}
+      className={`h-[34px] shrink-0 rounded-none px-3.5 text-[13px] transition ${on ? "bg-ink-100 font-semibold text-ink-950" : "border border-ink-700 bg-ink-850 text-ink-200"}`}
     >
       {children}
     </button>
@@ -199,19 +199,19 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
         >
           Reset
         </button>
-        <button onClick={p.onDone} className="h-11 rounded-[14px] bg-ink-100 px-4 text-[15px] font-semibold text-ink-950">
+        <button onClick={p.onDone} className="h-11 rounded-none bg-ink-100 px-4 text-[15px] font-semibold text-ink-950">
           Done
         </button>
       </div>
       <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-2">
         <section>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-400">Kinds</h3>
+          <h3 className="mb-2 text-xs font-medium text-ink-400">Kinds</h3>
           <div className="overflow-hidden rounded-2xl bg-ink-800 [&>*+*]:border-t [&>*+*]:border-ink-700/70">
             {KIND_ORDER.map((k) => {
               const m = KIND_META[k];
               const on = p.kind === k;
               return (
-                <button key={k} aria-pressed={on} onClick={() => p.onKind(on ? null : k)} className={`flex h-12 w-full items-center gap-3 px-3.5 text-left text-[15px] ${on ? "bg-white/[0.06]" : ""}`}>
+                <button key={k} aria-pressed={on} onClick={() => p.onKind(on ? null : k)} className={`flex h-12 w-full items-center gap-3 px-3.5 text-left text-[15px] ${on ? "bg-ink-100/[0.06]" : ""}`}>
                   <m.icon className="size-4" style={{ color: m.color }} />
                   <span className="flex-1">{m.plural}</span>
                   <span className="text-[13px] text-ink-400">{p.counts[k] ?? 0}</span>
@@ -224,7 +224,7 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
 
 
         <section>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-400">Coming up</h3>
+          <h3 className="mb-2 text-xs font-medium text-ink-400">Coming up</h3>
           {upcoming.length === 0 ? (
             <p className="text-sm text-ink-400">Nothing scheduled.</p>
           ) : (
@@ -272,7 +272,7 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
           <Settings className="size-4" /> Settings
           {p.updateAvailable && (
             <span className="ml-auto flex items-center gap-1.5 text-sm text-accent">
-              <span className="size-2 rounded-full bg-accent" /> Update available
+              <span className="size-2 rounded-none bg-accent" /> Update available
             </span>
           )}
         </button>
