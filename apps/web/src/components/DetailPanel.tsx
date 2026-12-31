@@ -49,7 +49,7 @@ const at = (date: Date, hhmm: string) => {
 function WhenField({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>) => void }) {
   const start = chunk.due_at ? new Date(chunk.due_at) : null;
   const end = chunk.ends_at ? new Date(chunk.ends_at) : null;
-  const input = "h-9 rounded-lg border border-ink-700 bg-ink-900 px-2.5 text-sm text-ink-200 outline-none [color-scheme:light] focus:border-ink-100";
+  const input = "h-9 rounded-lg border border-ink-700 bg-ink-900 px-2.5 text-sm text-ink-200 outline-none [color-scheme:dark] focus:border-ink-100";
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
@@ -250,7 +250,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
                   key={k}
                   onClick={() => !on && save({ kind: k })}
                   className="flex items-center gap-1 rounded-none border px-2.5 py-1 text-xs transition"
-                  style={on ? { color: m.color, borderColor: `${m.color}66`, background: `${m.color}1a` } : { color: "#3d3d3b", borderColor: "#d9d9d6" }}
+                  style={on ? { color: m.color, borderColor: `${m.color}66`, background: `${m.color}1a` } : { color: "#c4c4c0", borderColor: "#333331" }}
                 >
                   <m.icon className="size-3" /> {m.label}
                 </button>
@@ -406,7 +406,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
           <HoldButton
             label="Done (press and hold)"
             onComplete={() => save({ done: true })}
-            fill="rgba(12, 12, 12, 0.35)"
+            fill="rgba(244, 244, 241, 0.35)"
             className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-k-task/15 text-sm font-medium text-k-task transition hover:bg-k-task/25"
           >
             <Check className="size-4" /> Hold for done
@@ -679,7 +679,7 @@ function Pictures({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>)
             <button
               type="button"
               onClick={() => save({ images: chunk.images.filter((x) => x !== id) })}
-              className="absolute right-1 top-1 grid size-6 place-items-center rounded-none bg-black/60 text-paper opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100 max-md:opacity-100"
+              className="absolute right-1 top-1 grid size-6 place-items-center rounded-none bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100 max-md:opacity-100"
               aria-label="Remove picture"
             >
               <X className="size-3" />

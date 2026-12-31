@@ -34,7 +34,7 @@ export default function Lightbox({ urls, start, onClose }: { urls: string[]; sta
     e.stopPropagation();
     setI((x) => (x + d + urls.length) % urls.length);
   };
-  const btn = "absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-none bg-black/50 text-paper backdrop-blur transition hover:bg-black/70";
+  const btn = "absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-none bg-black/50 text-white backdrop-blur transition hover:bg-black/70";
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -60,7 +60,7 @@ export default function Lightbox({ urls, start, onClose }: { urls: string[]; sta
             onClick={(e) => e.stopPropagation()}
             className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
           />
-          <button onClick={(e) => (e.stopPropagation(), onClose())} className="absolute right-3 top-3 grid size-11 place-items-center rounded-none bg-black/50 text-paper" aria-label="Close">
+          <button onClick={(e) => (e.stopPropagation(), onClose())} className="absolute right-3 top-3 grid size-11 place-items-center rounded-none bg-black/50 text-white" aria-label="Close">
             <X className="size-5" />
           </button>
           {urls.length > 1 && (
@@ -71,7 +71,7 @@ export default function Lightbox({ urls, start, onClose }: { urls: string[]; sta
               <button onClick={step(1)} className={`${btn} right-3`} aria-label="Next picture">
                 <ChevronRight className="size-5" />
               </button>
-              <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+16px)] rounded-none bg-black/50 px-3 py-1 text-xs text-paper/80">
+              <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+16px)] rounded-none bg-black/50 px-3 py-1 text-xs text-white/80">
                 {i + 1} / {urls.length}
               </div>
             </>

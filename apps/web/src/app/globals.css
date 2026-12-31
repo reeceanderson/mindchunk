@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/base.css";
 
-/* Swiss / International Typographic Style: paper, ink and one red. Structure comes from
+/* Swiss / International Typographic Style on black: ground, type and one red. Structure comes from
    the grid, rules and type size, so nothing here needs a box, a shadow or a gradient.
    Red is kept for time and for the thing to press. */
 @theme {
@@ -11,32 +11,32 @@
   --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0;
   --radius-xl: 0; --radius-2xl: 0; --radius-3xl: 0;
 
-  /* The scale runs from paper (950) to ink (100). */
-  --color-paper: #ffffff;
-  --color-ink-950: #ffffff;
-  --color-ink-900: #ffffff;
-  --color-ink-850: #ffffff;
-  --color-ink-800: #f3f3f1;
-  --color-ink-700: #d9d9d6;
-  --color-ink-600: #767673;
-  --color-ink-400: #5c5c59;
-  --color-ink-300: #3d3d3b;
-  --color-ink-200: #222220;
-  --color-ink-100: #0c0c0c;
+  /* The scale runs from the black ground (950) to off-white type (100). */
+  --color-paper: #0b0b0b;
+  --color-ink-950: #0b0b0b;
+  --color-ink-900: #0b0b0b;
+  --color-ink-850: #0b0b0b;
+  --color-ink-800: #1a1a19;
+  --color-ink-700: #333331;
+  --color-ink-600: #82827e;
+  --color-ink-400: #a0a09c;
+  --color-ink-300: #c4c4c0;
+  --color-ink-200: #dededb;
+  --color-ink-100: #f4f4f1;
 
-  --color-accent: #e2001a;
-  --color-accent-soft: #e2001a22;
-  --color-rose-200: #b80015;
-  --color-rose-300: #c80017;
-  --color-rose-400: #e2001a;
+  --color-accent: #ff3b3f;
+  --color-accent-soft: #ff3b3f40;
+  --color-rose-200: #ff8a8c;
+  --color-rose-300: #ff6467;
+  --color-rose-400: #ff3b3f;
 
-  --color-k-note: #0c0c0c;
-  --color-k-reminder: #d10018;
-  --color-k-event: #0c0c0c;
-  --color-k-task: #0c0c0c;
-  --color-k-list: #0c0c0c;
-  --color-k-link: #0c0c0c;
-  --color-k-idea: #0c0c0c;
+  --color-k-note: #f4f4f1;
+  --color-k-reminder: #ff4a4d;
+  --color-k-event: #f4f4f1;
+  --color-k-task: #f4f4f1;
+  --color-k-list: #f4f4f1;
+  --color-k-link: #f4f4f1;
+  --color-k-idea: #f4f4f1;
 
   --animate-shimmer: shimmer 1.6s linear infinite;
 }
@@ -47,7 +47,7 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html, body {

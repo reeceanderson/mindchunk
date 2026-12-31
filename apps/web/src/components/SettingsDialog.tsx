@@ -112,7 +112,7 @@ export default function SettingsDialog({ open, onClose: close, version }: { open
                   <select
                     value={me.user.timezone}
                     onChange={(e) => patch({ timezone: e.target.value })}
-                    className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-sm outline-none [color-scheme:light]"
+                    className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-sm outline-none [color-scheme:dark]"
                   >
                     {(zones.includes(me.user.timezone) ? zones : [me.user.timezone, ...zones]).map((z) => (
                       <option key={z}>{z}</option>

@@ -80,7 +80,7 @@ export function CardPictures({ images, onView, strip = false }: { images: string
           first
         )}
         {images.length > 1 && !strip && (
-          <span className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 rounded-none bg-black/60 px-2 py-0.5 text-[11px] text-paper backdrop-blur">
+          <span className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 rounded-none bg-black/60 px-2 py-0.5 text-[11px] text-white backdrop-blur">
             <Images className="size-3" />
             {images.length}
           </span>

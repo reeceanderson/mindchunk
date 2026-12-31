@@ -3,13 +3,13 @@ import { Bell, CalendarDays, CheckCircle2, FileText, Lightbulb, Link2, ListCheck
 export type KindMeta = { label: string; plural: string; color: string; icon: LucideIcon };
 
 export const KIND_META: Record<string, KindMeta> = {
-  note: { label: "Note", plural: "Notes", color: "#0c0c0c", icon: FileText },
-  reminder: { label: "Reminder", plural: "Reminders", color: "#d10018", icon: Bell },
-  event: { label: "Event", plural: "Events", color: "#0c0c0c", icon: CalendarDays },
-  task: { label: "Task", plural: "Tasks", color: "#0c0c0c", icon: CheckCircle2 },
-  list: { label: "List", plural: "Lists", color: "#0c0c0c", icon: ListChecks },
-  link: { label: "Link", plural: "Links", color: "#0c0c0c", icon: Link2 },
-  idea: { label: "Idea", plural: "Ideas", color: "#0c0c0c", icon: Lightbulb },
+  note: { label: "Note", plural: "Notes", color: "#f4f4f1", icon: FileText },
+  reminder: { label: "Reminder", plural: "Reminders", color: "#ff4a4d", icon: Bell },
+  event: { label: "Event", plural: "Events", color: "#f4f4f1", icon: CalendarDays },
+  task: { label: "Task", plural: "Tasks", color: "#f4f4f1", icon: CheckCircle2 },
+  list: { label: "List", plural: "Lists", color: "#f4f4f1", icon: ListChecks },
+  link: { label: "Link", plural: "Links", color: "#f4f4f1", icon: Link2 },
+  idea: { label: "Idea", plural: "Ideas", color: "#f4f4f1", icon: Lightbulb },
 };
 
 export const KIND_ORDER = ["note", "reminder", "event", "task", "list", "link", "idea"];
@@ -18,7 +18,7 @@ export const kindMeta = (kind: string) => KIND_META[kind] ?? KIND_META.note;
 
 /** Groups are told apart by name and by where they sit, not by colour: ink, at the given strength. */
 export function tagColor(_tag: string, alpha = 1) {
-  return `rgb(12 12 12 / ${alpha})`;
+  return `rgb(244 244 241 / ${alpha})`;
 }
 
 export function relativeTime(iso: string, now = Date.now()) {

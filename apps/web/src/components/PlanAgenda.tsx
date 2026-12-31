@@ -77,7 +77,7 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
             >
               <span className={`text-[11px] ${on ? "font-medium" : "text-ink-400"}`}>{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
               <span className="text-lg font-semibold leading-none">{d.getDate()}</span>
-              <span className="size-[5px] rounded-none" style={{ background: first ? (on ? "#ffffff" : kindMeta(first.kind).color) : "transparent" }} />
+              <span className="size-[5px] rounded-none" style={{ background: first ? (on ? "#0b0b0b" : kindMeta(first.kind).color) : "transparent" }} />
             </button>
           );
         })}

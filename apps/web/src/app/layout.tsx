@@ -8,11 +8,11 @@ export const metadata: Metadata = {
   title: "Mindchunk",
   description: "Text it, forget it. Your thoughts, sorted into a living mind map.",
   // Added to the iPhone home screen, it opens full screen like an app.
-  appleWebApp: { capable: true, title: "Mindchunk", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Mindchunk", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#0b0b0b",
   // Lets the layout reach under the notch and home bar; safe-area insets keep content clear.
   viewportFit: "cover",
 };

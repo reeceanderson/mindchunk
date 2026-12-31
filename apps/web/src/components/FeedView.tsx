@@ -516,7 +516,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
             initial={{ scale: 1 }}
             animate={{ scale: drag.over ? 0.9 : 1.02 }}
             transition={{ type: "spring", stiffness: 420, damping: 26 }}
-            className="pointer-events-none fixed left-0 top-0 z-[70] bg-paper shadow-[0_0_0_10px_#fff,0_0_0_12px_#0c0c0c,0_28px_48px_8px_rgba(0,0,0,0.25)]"
+            className="pointer-events-none fixed left-0 top-0 z-[70] bg-paper shadow-[0_0_0_10px_#0b0b0b,0_0_0_12px_#f4f4f1,0_28px_48px_8px_rgba(0,0,0,0.8)]"
             style={{ width: drag.w, height: drag.h, x: drag.x - drag.dx, y: drag.y - drag.dy, transformOrigin: `${drag.dx}px ${drag.dy}px` }}
           >
             <Card

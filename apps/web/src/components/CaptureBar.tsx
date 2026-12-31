@@ -81,13 +81,13 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
     const t = text.trim();
     if (t.length < 4) return null;
     const lines = t.split("\n").filter((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l));
-    if (lines.length >= 2) return { icon: ListChecks, label: `List · ${lines.length} items`, color: "#a78bfa" };
-    if (firstUrlClient(t)) return { icon: Link2, label: "Link · will fetch a preview", color: "#f472b6" };
+    if (lines.length >= 2) return { icon: ListChecks, label: `List · ${lines.length} items`, color: "#f4f4f1" };
+    if (firstUrlClient(t)) return { icon: Link2, label: "Link · will fetch a preview", color: "#f4f4f1" };
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const when = findWhen(t, tz);
       if (when?.date && when.date.getTime() > now - 60_000) {
-        return { icon: Bell, label: `Reminder · ${formatWhen(when.date.toISOString())}`, color: "#fbbf24", phrase: when.phrase };
+        return { icon: Bell, label: `Reminder · ${formatWhen(when.date.toISOString())}`, color: "#ff4a4d", phrase: when.phrase };
       }
     } catch {}
     return null;
@@ -181,13 +181,13 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
                   />
                   {!p.id && !p.error && (
                     <span className="absolute inset-0 grid place-items-center rounded-xl bg-black/40">
-                      <Loader2 className="size-4 animate-spin text-paper" />
+                      <Loader2 className="size-4 animate-spin text-white" />
                     </span>
                   )}
                   {p.error && <span className="absolute inset-x-0 bottom-0 truncate rounded-b-xl bg-rose-500/80 px-1 text-center text-[10px] text-paper">{p.error}</span>}
                   <button
                     onClick={() => removePic(p.key)}
-                    className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-none border border-ink-100/10 bg-ink-800 text-ink-200 shadow transition hover:bg-ink-700 hover:text-paper"
+                    className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-none border border-ink-100/10 bg-ink-800 text-ink-200 shadow transition hover:bg-ink-700 hover:text-ink-100"
                     aria-label="Remove picture"
                   >
                     <X className="size-3" />

@@ -311,7 +311,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
                   : (save({ done: true }), onToast(`Done · in the archive for ${archiveDays} days`)),
               )}
               className={tool}
-              style={{ color: "#0c0c0c" }}
+              style={{ color: "#f4f4f1" }}
             >
               <Check className="size-[18px]" />
               Done

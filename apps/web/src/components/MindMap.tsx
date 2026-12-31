@@ -124,7 +124,7 @@ function MapInner(props: Props) {
     const out: Edge[] = [];
     const ids = new Set(chunks.map((c) => c.id));
     for (const t of layout.tags) {
-      out.push({ id: `e:hub:${t.tag}`, source: "hub", target: `tag:${t.tag}`, type: "straight", style: { stroke: "#0c0c0c", strokeOpacity: 0.28, strokeWidth: 1.5 } });
+      out.push({ id: `e:hub:${t.tag}`, source: "hub", target: `tag:${t.tag}`, type: "straight", style: { stroke: "#f4f4f1", strokeOpacity: 0.28, strokeWidth: 1.5 } });
     }
     for (const c of chunks) {
       const active = c.id === selectedId;
@@ -160,11 +160,11 @@ function MapInner(props: Props) {
         type: "straight",
         className: "related",
         label: active && l.reason ? l.reason : undefined,
-        labelStyle: { fill: "#222220", fontSize: 11 },
-        labelBgStyle: { fill: "#ffffff" },
+        labelStyle: { fill: "#dededb", fontSize: 11 },
+        labelBgStyle: { fill: "#0b0b0b" },
         labelBgPadding: [6, 3],
         labelBgBorderRadius: 6,
-        style: { stroke: "#0c0c0c", strokeOpacity: active ? 0.95 : 0.45, strokeWidth: active ? 2 : 1.25 },
+        style: { stroke: "#f4f4f1", strokeOpacity: active ? 0.95 : 0.45, strokeWidth: active ? 2 : 1.25 },
       });
     }
     return out;
@@ -361,7 +361,7 @@ function MapInner(props: Props) {
       fitViewOptions={fitOptions()}
       className="!bg-transparent"
     >
-      <Background variant={BackgroundVariant.Dots} gap={28} size={1.2} color="#d9d9d6" />
+      <Background variant={BackgroundVariant.Dots} gap={28} size={1.2} color="#333331" />
       <Controls showInteractive={false} position="bottom-right" className="!mb-28 !mr-4 overflow-hidden rounded-xl border border-ink-700 max-md:!mb-52 max-md:!mr-3" />
       <AnimatePresence>
         {dropped && (

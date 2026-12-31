@@ -534,7 +534,7 @@ function WeekGrid(p: {
                 data-slot-day={k}
                 className="relative cursor-pointer border-l border-ink-100/[0.05]"
                 style={{
-                  backgroundImage: `linear-gradient(to bottom, rgb(12 12 12 / 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgb(12 12 12 / 0.05) 1px, transparent 1px)`,
+                  backgroundImage: `linear-gradient(to bottom, rgb(244 244 241 / 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgb(244 244 241 / 0.05) 1px, transparent 1px)`,
                   backgroundSize: `100% ${HOUR}px, 100% ${HOUR / 2}px`,
                 }}
                 onClick={(e) => p.onEmptySlot(e, d, Math.min(23 * 60 + 30, Math.floor(minutesAt(e, e.currentTarget) / 30) * 30))}
@@ -585,7 +585,7 @@ function WeekGrid(p: {
                         left: `calc(${(col / cols) * 100}% + 2px)`,
                         width: `calc(${100 / cols}% - 4px)`,
                         borderLeftColor: color,
-                        background: `color-mix(in oklab, ${color} 18%, #ffffff)`,
+                        background: `color-mix(in oklab, ${color} 18%, #0b0b0b)`,
                       }}
                     >
                       <div className={`truncate font-medium text-ink-100 ${c.done ? "line-through" : ""}`}>
@@ -612,8 +612,8 @@ function WeekGrid(p: {
 
                 {isToday && (
                   <div className="pointer-events-none absolute inset-x-0 z-30 flex items-center" style={{ top: (minutesIntoDay(today) / 60) * HOUR }}>
-                    <span className="-ml-1 size-2 rounded-none bg-rose-400" />
-                    <span className="h-px flex-1 bg-rose-400/80" />
+                    <span className="-ml-1 size-2 rounded-none bg-accent" />
+                    <span className="h-0.5 flex-1 bg-accent" />
                   </div>
                 )}
               </div>
