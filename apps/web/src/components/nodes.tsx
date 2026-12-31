@@ -27,7 +27,7 @@ export const HubNode = memo(function HubNode({ data }: NodeProps<HubNodeT>) {
   return (
     <div className="relative">
       <Center />
-      <div className="relative grid size-28 place-items-center rounded-full bg-accent text-paper">
+      <div className="relative grid size-28 place-items-center rounded-full border-2 border-ink-100 bg-black text-ink-100">
         <div className="text-center">
           <div className="text-base font-bold leading-tight tracking-tight">{data.label}</div>
           <div className="text-[11px]">{data.count} chunks</div>
