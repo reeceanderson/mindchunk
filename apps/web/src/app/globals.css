@@ -3,7 +3,8 @@
 
 /* Swiss / International Typographic Style on black: ground, type and one red. Structure comes from
    the grid, rules and type size, so nothing here needs a box, a shadow or a gradient.
-   Red is kept for time and for the thing to press. */
+   Red is kept for time and for the thing to press;
+   groups and kinds each have a pastel. */
 @theme {
   --font-sans: var(--font-grotesk), "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -30,13 +31,13 @@
   --color-rose-300: #ff6467;
   --color-rose-400: #ff3b3f;
 
-  --color-k-note: #f4f4f1;
-  --color-k-reminder: #ff4a4d;
-  --color-k-event: #f4f4f1;
-  --color-k-task: #f4f4f1;
-  --color-k-list: #f4f4f1;
-  --color-k-link: #f4f4f1;
-  --color-k-idea: #f4f4f1;
+  --color-k-note: #a9d6f5;
+  --color-k-reminder: #f3d79a;
+  --color-k-event: #a3e0d5;
+  --color-k-task: #b5e3b4;
+  --color-k-list: #cbbcf4;
+  --color-k-link: #f2b8d3;
+  --color-k-idea: #f6c3a0;
 
   --animate-shimmer: shimmer 1.6s linear infinite;
 }
@@ -86,7 +87,7 @@ html, body {
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
-  background: var(--color-ink-100);
+  background: var(--group, var(--color-ink-100));
   transition: height 120ms ease-out;
 }
 .sheet-card > .rule[data-first] {

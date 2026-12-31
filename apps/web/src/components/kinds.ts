@@ -3,22 +3,25 @@ import { Bell, CalendarDays, CheckCircle2, FileText, Lightbulb, Link2, ListCheck
 export type KindMeta = { label: string; plural: string; color: string; icon: LucideIcon };
 
 export const KIND_META: Record<string, KindMeta> = {
-  note: { label: "Note", plural: "Notes", color: "#f4f4f1", icon: FileText },
-  reminder: { label: "Reminder", plural: "Reminders", color: "#ff4a4d", icon: Bell },
-  event: { label: "Event", plural: "Events", color: "#f4f4f1", icon: CalendarDays },
-  task: { label: "Task", plural: "Tasks", color: "#f4f4f1", icon: CheckCircle2 },
-  list: { label: "List", plural: "Lists", color: "#f4f4f1", icon: ListChecks },
-  link: { label: "Link", plural: "Links", color: "#f4f4f1", icon: Link2 },
-  idea: { label: "Idea", plural: "Ideas", color: "#f4f4f1", icon: Lightbulb },
+  note: { label: "Note", plural: "Notes", color: "#a9d6f5", icon: FileText },
+  reminder: { label: "Reminder", plural: "Reminders", color: "#f3d79a", icon: Bell },
+  event: { label: "Event", plural: "Events", color: "#a3e0d5", icon: CalendarDays },
+  task: { label: "Task", plural: "Tasks", color: "#b5e3b4", icon: CheckCircle2 },
+  list: { label: "List", plural: "Lists", color: "#cbbcf4", icon: ListChecks },
+  link: { label: "Link", plural: "Links", color: "#f2b8d3", icon: Link2 },
+  idea: { label: "Idea", plural: "Ideas", color: "#f6c3a0", icon: Lightbulb },
 };
 
 export const KIND_ORDER = ["note", "reminder", "event", "task", "list", "link", "idea"];
 
 export const kindMeta = (kind: string) => KIND_META[kind] ?? KIND_META.note;
 
-/** Groups are told apart by name and by where they sit, not by colour: ink, at the given strength. */
-export function tagColor(_tag: string, alpha = 1) {
-  return `rgb(244 244 241 / ${alpha})`;
+/** A stable pastel for each group name: one of twelve evenly spaced hues, all equally light. */
+export function tagColor(tag: string, alpha = 1) {
+  let h = 3;
+  for (const c of tag) h = Math.imul(h ^ c.charCodeAt(0), 1000003) >>> 0;
+  h = (h ^ (h >>> 15)) >>> 0;
+  return `oklch(0.85 0.085 ${(h % 12) * 30} / ${alpha})`;
 }
 
 export function relativeTime(iso: string, now = Date.now()) {

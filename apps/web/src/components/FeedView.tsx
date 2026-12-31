@@ -414,6 +414,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
             chunk={c}
             index={i}
             first={first}
+            group={tag}
             subtasks={subtasksOf(all, c.id)}
             onMenu={(e) => onMenu(e, { type: "chunk", id: c.id })}
             onOpen={(id, e) => onMenu(e, { type: "chunk", id })}
@@ -488,7 +489,8 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
                   onClick={() => setFocus(on ? null : key)}
                   animate={{ scale: hot ? 1.06 : 1 }}
                   transition={{ type: "spring", stiffness: 500, damping: 26 }}
-                  className={`${chip} ${hot ? "bg-accent text-paper" : on ? "bg-ink-100 text-paper" : "text-ink-300 hover:text-accent"} ${accepts && !hot ? "ring-1 ring-ink-100" : ""}`}
+                  className={`${chip} ${on || hot ? "bg-ink-100 text-paper" : "text-ink-300 hover:bg-ink-800"} ${accepts && !hot ? "ring-1 ring-current" : ""}`}
+                  style={tag ? (on || hot ? { background: tagColor(tag) } : { color: tagColor(tag) }) : undefined}
                 >
                   {tag ?? "No group"}
                   <span className="text-[11px] font-medium opacity-70">{g.chunks.length}</span>
@@ -523,6 +525,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
               chunk={draggedChunk}
               index={0}
               first={false}
+              group={groupOf(draggedChunk)}
               subtasks={subtasksOf(all, draggedChunk.id)}
               onMenu={() => {}}
               onOpen={() => {}}
@@ -737,6 +740,7 @@ function Card({
   chunk,
   index,
   first,
+  group,
   subtasks,
   onMenu,
   onOpen,
@@ -747,6 +751,8 @@ function Card({
   index: number;
   /** The first card of its group hangs from a heavier rule. */
   first: boolean;
+  /** The group it sits in, which colours its rule. */
+  group: string | null;
   subtasks: Chunk[];
   /** Opens a subtask's own card. */
   onOpen: (id: string, e: React.MouseEvent) => void;
@@ -780,7 +786,7 @@ function Card({
       onClick={onMenu}
       className={`sheet-card group relative flex h-full w-full cursor-pointer flex-col text-left`}
     >
-      <span aria-hidden className="rule" data-first={first || undefined} data-working={processing || undefined} />
+      <span aria-hidden className="rule" style={group ? ({ "--group": tagColor(group) } as React.CSSProperties) : undefined} data-first={first || undefined} data-working={processing || undefined} />
       <button
         onClick={(e) => {
           e.stopPropagation();
@@ -834,13 +840,20 @@ function Card({
           </div>
         )}
         {/* One line of facts: group, kind, time. Only a due time is in red. */}
-        <div className="mt-auto flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-3 text-[13px] leading-tight text-ink-400">
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-3 text-[13px] leading-tight text-ink-400">
           {processing ? (
             <span className="text-accent">Sorting…</span>
           ) : (
             <>
-              {chunk.tags.length > 0 && <span className="font-semibold text-ink-100">{chunk.tags.join(", ")}</span>}
-              <span>{meta.label}</span>
+              {chunk.tags.length > 0 && chunk.tags.map((t) => (
+                <span key={t} className="font-semibold" style={{ color: tagColor(t) }}>
+                  {t}
+                </span>
+              ))}
+              <span className="inline-flex items-center gap-1" style={{ color: meta.color }}>
+                <meta.icon className="size-3" />
+                {meta.label}
+              </span>
             </>
           )}
           {subtasks.length > 0 && (

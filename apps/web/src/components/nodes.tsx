@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 import { Check, Loader2 } from "lucide-react";
 import type { Chunk } from "./useChunks";
 import { CHUNK_W } from "./mapLayout";
-import { domainOf, formatWhen, kindMeta, relativeTime } from "./kinds";
+import { domainOf, formatWhen, kindMeta, relativeTime, tagColor } from "./kinds";
 import { useNow } from "./useNow";
 
 /** Every node gets one invisible handle in its middle, so edges run centre to centre. */
@@ -47,7 +47,8 @@ export const TagNode = memo(function TagNode({ data }: NodeProps<TagNodeT>) {
     >
       <Center />
       <div
-        className="flex items-baseline gap-1.5 whitespace-nowrap bg-ink-100 px-3 py-1.5 text-base font-semibold tracking-tight text-paper"
+        className="flex items-baseline gap-1.5 whitespace-nowrap px-3 py-1.5 text-base font-semibold tracking-tight text-paper"
+        style={{ background: tagColor(data.tag) }}
       >
         {data.tag}
         <span className="text-[11px] font-medium opacity-70">{data.count}</span>

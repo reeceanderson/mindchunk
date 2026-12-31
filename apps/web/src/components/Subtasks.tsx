@@ -152,7 +152,10 @@ export function MiniCards({
               <div className="min-w-0 flex-1">
                 <div className={`line-clamp-2 text-[14px] font-semibold tracking-tight leading-snug ${s.done ? "text-ink-400 line-through" : "text-ink-100"}`}>{title}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-xs text-ink-400">
-                    <span>{meta.label}</span>
+                    <span className="inline-flex items-center gap-1" style={{ color: meta.color }}>
+                      <meta.icon className="size-3" />
+                      {meta.label}
+                    </span>
                     {s.due_at && (
                       <span className="font-semibold text-accent" title={formatWhen(s.due_at)}>
                         {relativeTime(s.due_at)}

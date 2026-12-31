@@ -81,13 +81,13 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
     const t = text.trim();
     if (t.length < 4) return null;
     const lines = t.split("\n").filter((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l));
-    if (lines.length >= 2) return { icon: ListChecks, label: `List · ${lines.length} items`, color: "#f4f4f1" };
-    if (firstUrlClient(t)) return { icon: Link2, label: "Link · will fetch a preview", color: "#f4f4f1" };
+    if (lines.length >= 2) return { icon: ListChecks, label: `List · ${lines.length} items`, color: "#cbbcf4" };
+    if (firstUrlClient(t)) return { icon: Link2, label: "Link · will fetch a preview", color: "#f2b8d3" };
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const when = findWhen(t, tz);
       if (when?.date && when.date.getTime() > now - 60_000) {
-        return { icon: Bell, label: `Reminder · ${formatWhen(when.date.toISOString())}`, color: "#ff4a4d", phrase: when.phrase };
+        return { icon: Bell, label: `Reminder · ${formatWhen(when.date.toISOString())}`, color: "#f3d79a", phrase: when.phrase };
       }
     } catch {}
     return null;
