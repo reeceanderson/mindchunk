@@ -1,5 +1,6 @@
 "use client";
 
+import { SNAP } from "./motion";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarX2, ChevronLeft, ChevronRight, Check, Inbox } from "lucide-react";
@@ -185,7 +186,7 @@ export default function CalendarView({ chunks, selectedId, onSelect, onSchedule,
                 className="relative z-10 px-3 py-1 capitalize text-ink-300 transition data-[on=true]:text-paper"
               >
                 {mode === m && (
-                  <motion.span layoutId="cal-mode" className="absolute inset-0 -z-10 bg-ink-100" transition={{ type: "spring", stiffness: 500, damping: 35 }} />
+                  <motion.span layoutId="cal-mode" className="absolute inset-0 -z-10 bg-ink-100" transition={SNAP} />
                 )}
                 {m}
               </button>
@@ -282,7 +283,7 @@ function MonthGrid(p: {
   const today = new Date(p.now);
   return (
     <>
-      <div className="grid grid-cols-7 border-b border-ink-100/[0.06] text-center text-[11px] text-ink-400">
+      <div className="grid grid-cols-7 border-b border-ink-100/[0.06] text-center text-xs text-ink-400">
         {p.days.slice(0, 7).map((d) => (
           <div key={d.getDay()} className="py-2">
             {weekdayShort(d)}
@@ -330,7 +331,7 @@ function MonthGrid(p: {
                     e.stopPropagation();
                     p.onMore(d);
                   }}
-                  className="px-1 text-left text-[11px] text-ink-400 hover:text-ink-100"
+                  className="px-1 text-left text-xs text-ink-400 hover:text-ink-100"
                 >
                   +{items.length - shown.length} more
                 </button>
@@ -363,7 +364,7 @@ function Chip({
         e.stopPropagation();
         onSelect(chunk.id, e);
       }}
-      className={`chip-in flex w-full min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11.5px] leading-tight text-ink-100 ring-1 transition ${
+      className={`chip-in flex w-full min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-xs leading-tight text-ink-100 ring-1 transition ${
         selected ? "ring-ink-100/40" : "ring-transparent hover:ring-ink-100/15"
       } ${chunk.done ? "opacity-50 line-through" : ""}`}
       style={{ background: `${color}1f` }}
@@ -474,7 +475,7 @@ function WeekGrid(p: {
             const isToday = sameDay(d, today);
             return (
               <div key={dayKey(d)} className="flex flex-col items-center justify-center gap-0.5 py-2 text-sm min-[900px]:flex-row min-[900px]:items-baseline min-[900px]:gap-1.5">
-                <span className="text-[11px] text-ink-400">{weekdayShort(d)}</span>
+                <span className="text-xs text-ink-400">{weekdayShort(d)}</span>
                 <span
                   className={`grid size-7 place-items-center rounded-full ${
                     isToday ? "bg-accent font-semibold text-paper" : "text-ink-200"
@@ -485,7 +486,7 @@ function WeekGrid(p: {
               </div>
             );
           })}
-          <div className="self-center pr-2 text-right text-[10px] text-ink-600">all day</div>
+          <div className="self-center pr-2 text-right text-xs text-ink-600">all day</div>
           {p.days.map((d) => {
             const k = dayKey(d);
             const items = (p.byDay.get(k) ?? []).filter((c) => c.all_day);
@@ -519,7 +520,7 @@ function WeekGrid(p: {
         <div className="grid" style={{ height: 24 * HOUR, gridTemplateColumns: cols }}>
           <div className="relative">
             {Array.from({ length: 23 }, (_, i) => (
-              <span key={i} className="absolute right-2 -translate-y-1/2 text-[10px] tabular-nums text-ink-600" style={{ top: (i + 1) * HOUR }}>
+              <span key={i} className="absolute right-2 -translate-y-1/2 text-xs tabular-nums text-ink-600" style={{ top: (i + 1) * HOUR }}>
                 {fmtTime(atMinutes(new Date(2000, 0, 1), (i + 1) * 60)).replace(":00", "")}
               </span>
             ))}
@@ -554,7 +555,7 @@ function WeekGrid(p: {
               >
                 {ghost?.key === k && (
                   <div
-                    className="pointer-events-none absolute inset-x-1 z-10 rounded-lg border border-dashed border-accent/80 bg-accent/15 px-2 py-1 text-[11px] text-ink-100"
+                    className="pointer-events-none absolute inset-x-1 z-10 rounded-lg border border-dashed border-accent/80 bg-accent/15 px-2 py-1 text-xs text-ink-100"
                     style={{ top: (ghost.minutes / 60) * HOUR, height: (ghost.duration / 60) * HOUR - 2 }}
                   >
                     {fmtTime(atMinutes(d, ghost.minutes))}
@@ -576,7 +577,7 @@ function WeekGrid(p: {
                         e.stopPropagation();
                         p.onSelect(c.id, e);
                       }}
-                      className={`chip-in group absolute z-20 overflow-hidden rounded-lg transition-[top,height,left,width] duration-200 border-l-[3px] px-2 py-1 text-left text-[11.5px] leading-tight shadow-md shadow-black/30 ring-1 ${
+                      className={`chip-in group absolute z-20 overflow-hidden rounded-lg transition-[top,height,left,width] duration-200 border-l-[3px] px-2 py-1 text-left text-xs leading-tight shadow-md shadow-black/30 ring-1 ${
                         c.id === p.selectedId ? "ring-ink-100/50" : "ring-ink-100/[0.06] hover:ring-ink-100/20"
                       } ${c.done ? "opacity-50" : ""}`}
                       style={{
@@ -656,7 +657,7 @@ function Tray(p: {
         Unscheduled
         <span className="ml-auto text-xs text-ink-400">{p.chunks.length}</span>
       </div>
-      <p className="px-4 pt-2 text-[11px] leading-snug text-ink-400">Drag onto the calendar to plan it. Drop here to unschedule.</p>
+      <p className="px-4 pt-2 text-xs leading-snug text-ink-400">Drag onto the calendar to plan it. Drop here to unschedule.</p>
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-3">
         {p.chunks.length === 0 && (
           <div className="mt-6 flex flex-col items-center gap-2 text-center text-xs text-ink-400">
@@ -673,7 +674,7 @@ function Tray(p: {
                 draggable
                 onDragStart={(e) => p.onDragStart(e, c)}
                 onClick={(e) => p.onSelect(c.id, e)}
-                className={`flex w-full cursor-grab items-start gap-2 rounded-xl border bg-ink-850/80 px-2.5 py-2 text-left text-[12.5px] leading-snug text-ink-100 transition active:cursor-grabbing ${
+                className={`flex w-full cursor-grab items-start gap-2 rounded-xl border bg-ink-850/80 px-2.5 py-2 text-left text-sm leading-snug text-ink-100 transition active:cursor-grabbing ${
                   c.id === p.selectedId ? "border-ink-100/30" : "border-ink-100/[0.06] hover:border-ink-100/15"
                 }`}
               >
@@ -703,7 +704,7 @@ function QuickAddPopover({ quick, onClose, onSubmit }: { quick: QuickAdd; onClos
         initial={{ opacity: 0, y: -6, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -6, scale: 0.96 }}
-        transition={{ type: "spring", stiffness: 500, damping: 32 }}
+        transition={SNAP}
         onSubmit={(e) => {
           e.preventDefault();
           if (text.trim()) onSubmit(text.trim());
@@ -711,7 +712,7 @@ function QuickAddPopover({ quick, onClose, onSubmit }: { quick: QuickAdd; onClos
         className="glass fixed z-50 rounded-2xl p-3"
         style={{ left, top, width: W }}
       >
-        <div className="mb-2 text-[11px] text-ink-400">{quick.label}</div>
+        <div className="mb-2 text-xs text-ink-400">{quick.label}</div>
         <input
           autoFocus
           value={text}
@@ -720,7 +721,7 @@ function QuickAddPopover({ quick, onClose, onSubmit }: { quick: QuickAdd; onClos
           placeholder="What's happening?"
           className="h-9 w-full rounded-lg border border-ink-700 bg-ink-900/70 px-3 text-sm text-ink-100 outline-none transition placeholder:text-ink-600 focus:border-ink-100"
         />
-        <div className="mt-2 flex items-center justify-between text-[11px] text-ink-400">
+        <div className="mt-2 flex items-center justify-between text-xs text-ink-400">
           <span>Sorted by AI, kept at this time</span>
           <button type="submit" disabled={!text.trim()} className="flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-paper disabled:opacity-40">
             <Check className="size-3" /> Add

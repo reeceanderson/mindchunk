@@ -47,7 +47,7 @@ export default function LinkPreview({ chunk, size = "md" }: { chunk: Pick<Chunk,
           </span>
         )}
         <span className="min-w-0 flex-1">
-          <span className={`line-clamp-2 font-medium leading-snug text-ink-100 ${size === "lg" ? "text-[15px]" : size === "sm" ? "text-[13px]" : "text-sm"}`}>{main}</span>
+          <span className={`line-clamp-2 font-medium leading-snug text-ink-100 ${size === "lg" ? "text-base" : size === "sm" ? "text-sm" : "text-sm"}`}>{main}</span>
           <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-400">
             <Link2 className="size-3 shrink-0 text-k-link" />
             <span className="truncate">{address(chunk.url)}</span>
@@ -80,7 +80,7 @@ export function CardPictures({ images, onView, strip = false }: { images: string
           first
         )}
         {images.length > 1 && !strip && (
-          <span className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 rounded-none bg-black/60 px-2 py-0.5 text-[11px] text-white backdrop-blur">
+          <span className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 rounded-none bg-black/60 px-2 py-0.5 text-xs text-white backdrop-blur">
             <Images className="size-3" />
             {images.length}
           </span>

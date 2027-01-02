@@ -44,7 +44,7 @@ export default function RepeatPicker({ value, onChange, phone = false }: { value
             role="radio"
             aria-checked={on}
             onClick={() => !on && onChange(r)}
-            className={`flex-1 rounded-lg px-1.5 transition ${phone ? "h-9 text-[13px]" : "h-7 text-xs"} ${
+            className={`flex-1 rounded-lg px-1.5 transition ${phone ? "h-9 text-sm" : "h-7 text-xs"} ${
               on ? "bg-accent/20 font-medium text-ink-100" : "text-ink-400 hover:bg-ink-100/[0.05] hover:text-ink-100"
             }`}
           >

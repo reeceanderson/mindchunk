@@ -1,5 +1,6 @@
 "use client";
 
+import { SNAP } from "./motion";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import type { LucideIcon } from "lucide-react";
@@ -78,7 +79,7 @@ export default function ContextMenu({ menu, onClose }: { menu: MenuState; onClos
       initial={{ opacity: 0, scale: 0.96, y: -4 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ type: "spring", stiffness: 600, damping: 36 }}
+      transition={SNAP}
       onContextMenu={(e) => e.preventDefault()}
       className="glass fixed z-[60] min-w-52 !bg-ink-850/[0.97] max-w-72 origin-top-left rounded-2xl p-1.5 text-sm"
       style={{ left: menu.x, top: menu.y }}
@@ -87,7 +88,7 @@ export default function ContextMenu({ menu, onClose }: { menu: MenuState; onClos
         if ("separator" in item) return <div key={i} className="mx-2 my-1 h-px bg-ink-100/[0.07]" />;
         if ("heading" in item)
           return (
-            <div key={i} className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-medium text-ink-400">
+            <div key={i} className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-ink-400">
               {item.heading}
             </div>
           );

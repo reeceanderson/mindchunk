@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVE } from "./motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Bell, ImagePlus, Link2, ListChecks, Loader2, X } from "lucide-react";
@@ -141,7 +142,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
               initial={{ opacity: 0, y: 8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 400, damping: 30 }}
+              transition={MOVE}
               className="mb-2 flex justify-center"
             >
               {error ? (
@@ -184,7 +185,7 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
                       <Loader2 className="size-4 animate-spin text-white" />
                     </span>
                   )}
-                  {p.error && <span className="absolute inset-x-0 bottom-0 truncate rounded-b-xl bg-rose-500/80 px-1 text-center text-[10px] text-paper">{p.error}</span>}
+                  {p.error && <span className="absolute inset-x-0 bottom-0 truncate rounded-b-xl bg-rose-500/80 px-1 text-center text-xs text-paper">{p.error}</span>}
                   <button
                     onClick={() => removePic(p.key)}
                     className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-none border border-ink-100/10 bg-ink-800 text-ink-200 shadow transition hover:bg-ink-700 hover:text-ink-100"
@@ -257,17 +258,17 @@ export default function CaptureBar({ onCapture, inputRef }: Props) {
                 }
                 if (e.key === "Escape") inputRef.current?.blur();
               }}
-              className="block w-full resize-none bg-transparent text-[15px] leading-6 outline-none"
+              className="block w-full resize-none bg-transparent text-base leading-6 outline-none"
               aria-label="Capture a thought"
             />
             {!text && (
-              <div className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-[15px] text-ink-400">
+              <div className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-base text-ink-400">
                 <AnimatePresence mode="wait">
                   <motion.span
                     key={example}
-                    initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, y: -10, filter: "blur(4px)" }}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.35 }}
                     className="truncate"
                   >

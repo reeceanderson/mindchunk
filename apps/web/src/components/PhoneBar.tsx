@@ -1,5 +1,6 @@
 "use client";
 
+import { SNAP } from "./motion";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
 import { Archive, Search, Settings, SlidersHorizontal, X } from "lucide-react";
@@ -97,7 +98,7 @@ export default function PhoneBar(p: Props) {
             <SlidersHorizontal className="size-[18px]" />
             {p.updateAvailable && <span className="absolute bottom-0.5 right-0.5 size-2.5 rounded-none bg-accent ring-2 ring-ink-850" />}
             {activeFilters > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-none bg-accent text-[11px] font-semibold text-ink-950">{activeFilters}</span>
+              <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-none bg-accent text-xs font-semibold text-ink-950">{activeFilters}</span>
             )}
           </button>
         </div>
@@ -135,7 +136,7 @@ export default function PhoneBar(p: Props) {
               className="relative z-10 h-9 rounded-none text-sm font-medium text-ink-300 transition aria-selected:font-semibold aria-selected:text-paper"
             >
               {p.view === v && (
-                <motion.span layoutId="phone-view-pill" className="absolute inset-0 -z-10 rounded-none bg-ink-100" transition={{ type: "spring", stiffness: 500, damping: 35 }} />
+                <motion.span layoutId="phone-view-pill" className="absolute inset-0 -z-10 rounded-none bg-ink-100" transition={SNAP} />
               )}
               {TITLES[v]}
             </button>
@@ -172,7 +173,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
     <button
       onClick={onClick}
       aria-pressed={on}
-      className={`h-[34px] shrink-0 rounded-none px-3.5 text-[13px] transition ${on ? "bg-ink-100 font-semibold text-ink-950" : "border border-ink-700 bg-ink-850 text-ink-200"}`}
+      className={`h-[34px] shrink-0 rounded-none px-3.5 text-sm transition ${on ? "bg-ink-100 font-semibold text-ink-950" : "border border-ink-700 bg-ink-850 text-ink-200"}`}
     >
       {children}
     </button>
@@ -195,11 +196,11 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
             p.onTag(null);
             p.onSearch("");
           }}
-          className="h-11 px-3 text-[15px] text-ink-400"
+          className="h-11 px-3 text-base text-ink-400"
         >
           Reset
         </button>
-        <button onClick={p.onDone} className="h-11 rounded-none bg-ink-100 px-4 text-[15px] font-semibold text-ink-950">
+        <button onClick={p.onDone} className="h-11 rounded-none bg-ink-100 px-4 text-base font-semibold text-ink-950">
           Done
         </button>
       </div>
@@ -211,10 +212,10 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
               const m = KIND_META[k];
               const on = p.kind === k;
               return (
-                <button key={k} aria-pressed={on} onClick={() => p.onKind(on ? null : k)} className={`flex h-12 w-full items-center gap-3 px-3.5 text-left text-[15px] ${on ? "bg-ink-100/[0.06]" : ""}`}>
+                <button key={k} aria-pressed={on} onClick={() => p.onKind(on ? null : k)} className={`flex h-12 w-full items-center gap-3 px-3.5 text-left text-base ${on ? "bg-ink-100/[0.06]" : ""}`}>
                   <m.icon className="size-4" style={{ color: m.color }} />
                   <span className="flex-1">{m.plural}</span>
-                  <span className="text-[13px] text-ink-400">{p.counts[k] ?? 0}</span>
+                  <span className="text-sm text-ink-400">{p.counts[k] ?? 0}</span>
                   {on && <span className="text-sm text-ink-100">✓</span>}
                 </button>
               );
@@ -240,8 +241,8 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
                     }}
                     className="block w-full px-3.5 py-2.5 text-left"
                   >
-                    <div className="truncate text-[15px]">{c.title ?? c.raw}</div>
-                    <div className={`text-[13px] ${overdue ? "text-rose-300" : "text-k-reminder"}`} title={formatWhen(c.due_at!)}>
+                    <div className="truncate text-base">{c.title ?? c.raw}</div>
+                    <div className={`text-sm ${overdue ? "text-rose-300" : "text-k-reminder"}`} title={formatWhen(c.due_at!)}>
                       {overdue ? "Overdue · " : ""}
                       {relativeTime(c.due_at!, now)}
                     </div>
@@ -257,7 +258,7 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
             p.onDone();
             p.onArchive();
           }}
-          className="mb-2 flex h-12 w-full items-center gap-3 rounded-2xl bg-ink-800 px-3.5 text-[15px] text-ink-200"
+          className="mb-2 flex h-12 w-full items-center gap-3 rounded-2xl bg-ink-800 px-3.5 text-base text-ink-200"
         >
           <Archive className="size-4" /> Archive
           <span className="ml-auto text-sm text-ink-400">{p.archived}</span>
@@ -267,7 +268,7 @@ function Filters(p: Props & { counts: Record<string, number>; onDone: () => void
             p.onDone();
             p.onSettings();
           }}
-          className="flex h-12 w-full items-center gap-3 rounded-2xl bg-ink-800 px-3.5 text-[15px] text-ink-200"
+          className="flex h-12 w-full items-center gap-3 rounded-2xl bg-ink-800 px-3.5 text-base text-ink-200"
         >
           <Settings className="size-4" /> Settings
           {p.updateAvailable && (

@@ -58,6 +58,20 @@ html, body {
   letter-spacing: 0.012em;
 }
 
+/* Where the keyboard is. Text fields show it on their own border instead. Inside rows that
+   clip (menus, chips, map cards) the ring sits inside the edge. */
+:focus-visible:not(input, textarea, select, [tabindex="-1"]) {
+  outline: 2px solid var(--color-ink-100);
+  outline-offset: 2px;
+}
+[role="tab"]:focus-visible,
+[role^="menuitem"]:focus-visible {
+  outline-offset: -2px;
+}
+[role="tab"][aria-selected="true"]:focus-visible {
+  outline-color: var(--color-accent);
+}
+
 ::selection {
   background: var(--color-accent-soft);
 }

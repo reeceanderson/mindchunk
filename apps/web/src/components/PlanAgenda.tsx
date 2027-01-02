@@ -48,11 +48,11 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
   return (
     <div className="scroll-thin absolute inset-0 overflow-y-auto px-3 pb-40 pt-[calc(var(--bar-h,170px)+4px)]">
       <div className="flex items-center gap-1">
-        <h2 className="ml-1 flex-1 text-[15px] font-semibold">{fmtMonth(day)}</h2>
+        <h2 className="ml-1 flex-1 text-base font-semibold">{fmtMonth(day)}</h2>
         <button onClick={() => setDay(addDays(day, -7))} aria-label="Previous week" className="grid size-11 place-items-center rounded-none text-ink-200">
           <ChevronLeft className="size-[18px]" />
         </button>
-        <button onClick={() => setDay(startOfDay(new Date(now)))} className="h-[34px] rounded-none border border-ink-700 bg-ink-850 px-3 text-[13px] text-ink-200">
+        <button onClick={() => setDay(startOfDay(new Date(now)))} className="h-[34px] rounded-none border border-ink-700 bg-ink-850 px-3 text-sm text-ink-200">
           Today
         </button>
         <button onClick={() => setDay(addDays(day, 7))} aria-label="Next week" className="grid size-11 place-items-center rounded-none text-ink-200">
@@ -75,7 +75,7 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
                 on ? "bg-accent text-ink-950" : `border bg-ink-850 text-ink-200 ${isToday ? "border-accent/60" : "border-ink-700"}`
               }`}
             >
-              <span className={`text-[11px] ${on ? "font-medium" : "text-ink-400"}`}>{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
+              <span className={`text-xs ${on ? "font-medium" : "text-ink-400"}`}>{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
               <span className="text-lg font-semibold leading-none">{d.getDate()}</span>
               <span className="size-[5px] rounded-none" style={{ background: first ? (on ? "#0b0b0b" : kindMeta(first.kind).color) : "transparent" }} />
             </button>
@@ -83,7 +83,7 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
         })}
       </div>
 
-      <h3 className="mx-1 mb-2.5 mt-5 text-[13px] font-medium text-ink-400">
+      <h3 className="mx-1 mb-2.5 mt-5 text-sm font-medium text-ink-400">
         {dayName} · {items.length === 0 ? "nothing planned" : `${items.length} thing${items.length === 1 ? "" : "s"}`}
       </h3>
       <div className="space-y-2.5">
@@ -101,16 +101,16 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
                 exit={{ opacity: 0 }}
                 className="flex items-stretch gap-3"
               >
-                <div className="w-[68px] shrink-0 pt-3 text-right text-[13px] leading-tight text-ink-300">
+                <div className="w-[68px] shrink-0 pt-3 text-right text-sm leading-tight text-ink-300">
                   {c.all_day ? "All day" : fmtTime(start)}
-                  {end && !c.all_day && <div className="mt-0.5 text-[11px] text-ink-400">to {fmtTime(end)}</div>}
+                  {end && !c.all_day && <div className="mt-0.5 text-xs text-ink-400">to {fmtTime(end)}</div>}
                 </div>
                 <div
                   className={`flex min-w-0 flex-1 items-start rounded-2xl border bg-ink-850 ${selectedId === c.id ? "border-ink-100/30" : "border-ink-700"}`}
                   style={{ borderLeft: `3px solid ${meta.color}` }}
                 >
                   <button onClick={(e) => onSelect(c.id, e)} className="min-w-0 flex-1 px-3 py-2.5 text-left">
-                    <div className={`truncate text-[15px] font-semibold ${c.done ? "line-through" : ""}`}>
+                    <div className={`truncate text-base font-semibold ${c.done ? "line-through" : ""}`}>
                       {c.title ?? c.raw}
                       {c.repeat && <span className="ml-1 font-normal text-accent" title={`Repeats ${c.repeat}`}>↻</span>}
                     </div>
@@ -154,7 +154,7 @@ export default function PlanAgenda({ chunks, selectedId, onSelect, onMenu }: Pro
                       <li key={c.id} className="flex items-center">
                         <button onClick={(e) => onSelect(c.id, e)} className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left">
                           <meta.icon className="size-4 shrink-0" style={{ color: meta.color }} />
-                          <span className="truncate text-[15px]">{c.title ?? c.raw}</span>
+                          <span className="truncate text-base">{c.title ?? c.raw}</span>
                         </button>
                         <button onClick={(e) => onMenu(e, { type: "chunk", id: c.id })} aria-label={`Actions for ${c.title ?? c.raw}`} className="grid size-11 shrink-0 place-items-center text-ink-400">
                           <MoreHorizontal className="size-4" />

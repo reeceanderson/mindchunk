@@ -1,5 +1,6 @@
 "use client";
 
+import { SNAP } from "./motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Bell, CalendarDays, Check, ChevronRight, Copy, CornerUpLeft, Pencil, Plus, RefreshCw, Repeat as RepeatIcon, Trash2, Undo2, X } from "lucide-react";
@@ -114,10 +115,10 @@ function Popover({ id, x, y, onClose, label, children }: { id: string; x: number
       role="dialog"
       aria-label={label}
       // Grows out of the spot you clicked, wherever the card ends up fitting on screen (origin-aware).
-      initial={{ opacity: 0, scale: 0.82, filter: "blur(8px)" }}
-      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, scale: 0.9, filter: "blur(6px)", transition: { duration: 0.16 } }}
-      transition={{ type: "spring", stiffness: 460, damping: 32 }}
+      initial={{ opacity: 0, scale: 0.82 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.16 } }}
+      transition={SNAP}
       style={{
         left: pos.left,
         top: pos.top,
@@ -147,7 +148,7 @@ function Description({ chunk, onDescribe, phone }: { chunk: Chunk; onDescribe: (
     });
   }, [needed, chunk.id, chunk.raw, onDescribe]);
 
-  const size = phone ? "text-[15px]" : "text-[13px]";
+  const size = phone ? "text-base" : "text-sm";
   if (chunk.description)
     return (
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`mt-1.5 leading-snug text-ink-300 ${size}`}>
@@ -207,10 +208,10 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
   const shown = chunk.items.slice(0, 8);
   const ticked = chunk.items.filter((i) => i.done).length;
 
-  const text = phone ? "text-[15px]" : "text-[13px]";
-  const label = "mb-1.5 px-1 text-[11px] font-medium text-ink-400";
-  const tool = `flex flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] text-ink-300 transition hover:bg-ink-100/[0.06] hover:text-ink-100 active:scale-[0.96] ${phone ? "h-14" : "h-12"}`;
-  const row = `flex w-full items-center gap-3 px-3 text-left text-ink-100 transition hover:bg-ink-100/[0.04] ${phone ? "h-12 text-[15px]" : "h-9 text-[13px]"}`;
+  const text = phone ? "text-base" : "text-sm";
+  const label = "mb-1.5 px-1 text-xs font-medium text-ink-400";
+  const tool = `flex flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs text-ink-300 transition hover:bg-ink-100/[0.06] hover:text-ink-100 active:scale-[0.96] ${phone ? "h-14" : "h-12"}`;
+  const row = `flex w-full items-center gap-3 px-3 text-left text-ink-100 transition hover:bg-ink-100/[0.04] ${phone ? "h-12 text-base" : "h-9 text-sm"}`;
 
   return (
     <div className={`scroll-thin flex min-h-0 flex-col overflow-y-auto ${phone ? "pb-[calc(env(safe-area-inset-bottom)+16px)]" : ""}`}>
@@ -219,7 +220,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
         className={`px-4 pb-3 ${phone ? "pt-1" : "pt-4"}`}
         style={{ background: `none` }}
       >
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="flex items-center gap-1 rounded-none px-2 py-0.5" style={{ color: meta.color, background: `${meta.color}1a` }}>
             <meta.icon className="size-3" />
             {meta.label}
@@ -238,7 +239,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
             <ParentLine parent={parent} onOpen={(id) => onShow(id)} />
           </div>
         )}
-        <h2 className={`mt-2 font-semibold leading-snug ${phone ? "text-xl" : "text-[17px]"} ${chunk.done ? "text-ink-400 line-through" : ""}`}>{chunk.title ?? chunk.raw}</h2>
+        <h2 className={`mt-2 font-semibold leading-snug ${phone ? "text-xl" : "text-lg"} ${chunk.done ? "text-ink-400 line-through" : ""}`}>{chunk.title ?? chunk.raw}</h2>
         <Description chunk={chunk} onDescribe={onDescribe} phone={phone} />
       </header>
 
@@ -395,7 +396,7 @@ function Body({ chunk, chunks, links, archiveDays, onClose, onUpdate, onDescribe
 
         {/* Group and tags */}
         <section>
-          <button onClick={() => setMoving(!moving)} aria-expanded={moving} className={`flex w-full items-center gap-2 rounded-2xl bg-ink-800/80 px-3 text-left transition hover:bg-ink-700/70 ${phone ? "h-12 text-[15px]" : "h-10 text-[13px]"}`}>
+          <button onClick={() => setMoving(!moving)} aria-expanded={moving} className={`flex w-full items-center gap-2 rounded-2xl bg-ink-800/80 px-3 text-left transition hover:bg-ink-700/70 ${phone ? "h-12 text-base" : "h-10 text-sm"}`}>
             <span className="text-ink-400">Group</span>
             <span className="min-w-0 flex-1 truncate" style={{ color: current ? tagColor(current) : undefined }}>
               {current ? `#${current}` : "None"}

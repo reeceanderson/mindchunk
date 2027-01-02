@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVE } from "./motion";
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Archive, RotateCcw, Trash2, X } from "lucide-react";
@@ -56,7 +57,7 @@ function Modal({ onClose, children }: { onClose: () => void; children: React.Rea
         initial={{ opacity: 0, y: 24, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 24, scale: 0.96 }}
-        transition={{ type: "spring", stiffness: 340, damping: 30 }}
+        transition={MOVE}
         className="glass relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-3xl"
       >
         <button onClick={onClose} className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-400 hover:bg-ink-100/5 hover:text-ink-100" aria-label="Close">
@@ -104,7 +105,7 @@ function List({ chunks, onRestore, onDelete, onOpen, phone }: Props & { phone: b
                   <button onClick={(e) => onOpen(c.id, e)} className={`flex min-w-0 flex-1 items-center gap-3 px-3 text-left ${phone ? "py-3" : "py-2.5"}`}>
                     <meta.icon className="size-4 shrink-0" style={{ color: meta.color }} />
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-ink-300 line-through decoration-ink-600 ${phone ? "text-[15px]" : "text-sm"}`}>{c.title ?? c.raw}</span>
+                      <span className={`block truncate text-ink-300 line-through decoration-ink-600 ${phone ? "text-base" : "text-sm"}`}>{c.title ?? c.raw}</span>
                       <span className={`block text-xs ${left <= 1 ? "text-rose-300/80" : "text-ink-400"}`}>
                         {left === 0 ? "Deleted soon" : `Deleted in ${left} day${left === 1 ? "" : "s"}`}
                       </span>

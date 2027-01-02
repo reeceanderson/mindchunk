@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVE, SNAP } from "./motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useTransform, type MotionValue } from "motion/react";
@@ -377,7 +378,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
         key={c.id}
         data-card={c.id}
         layout="position"
-        transition={{ layout: { type: "spring", stiffness: 380, damping: 34 } }}
+        transition={{ layout: MOVE }}
         // Mask reveal: each card wipes in from the top as it scrolls into view, staggered across its row.
         initial={{ opacity: 0, y: 28, clipPath: "inset(0% 0% 100% 0%)" }}
         whileInView={{
@@ -412,7 +413,6 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
         >
           <Card
             chunk={c}
-            index={i}
             first={first}
             group={tag}
             subtasks={subtasksOf(all, c.id)}
@@ -426,7 +426,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
     );
   };
 
-  const chip = "flex h-9 shrink-0 items-baseline gap-1 px-2 pt-[7px] text-[15px] font-semibold leading-none tracking-tight transition-colors max-md:h-10 max-md:pt-[11px]";
+  const chip = "flex h-9 shrink-0 items-baseline gap-1 px-2 pt-2.5 text-base font-semibold leading-none tracking-tight tabular-nums transition-colors max-md:h-10 max-md:pt-3";
 
   return (
     <div className="absolute inset-0">
@@ -449,7 +449,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
                   exit={{ opacity: 0 }}
                   className="col-span-full flex items-center gap-3 pt-4 text-xs text-ink-400"
                 >
-                  <span className="text-[15px] font-semibold tracking-tight text-ink-100">Not in {activeName}</span>
+                  <span className="text-base font-semibold tracking-tight text-ink-100">Not in {activeName}</span>
                   <span className="h-px flex-1 bg-ink-100" />
                 </motion.div>
               )}
@@ -472,7 +472,7 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
               onClick={() => setFocus(null)}
               className={`${chip} ${!active ? "bg-ink-100 text-paper" : "text-ink-300 hover:text-accent"}`}
             >
-              All <span className="text-[11px] font-medium opacity-70">{ordered.length}</span>
+              All <span className="text-xs font-medium opacity-70">{ordered.length}</span>
             </button>
             {groups.map((g) => {
               const tag = g.tag;
@@ -488,12 +488,12 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
                   aria-selected={on}
                   onClick={() => setFocus(on ? null : key)}
                   animate={{ scale: hot ? 1.06 : 1 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                  transition={SNAP}
                   className={`${chip} ${on || hot ? "bg-ink-100 text-paper" : "text-ink-300 hover:bg-ink-800"} ${accepts && !hot ? "ring-1 ring-current" : ""}`}
                   style={tag ? (on || hot ? { background: tagColor(tag) } : { color: tagColor(tag) }) : undefined}
                 >
                   {tag ?? "No group"}
-                  <span className="text-[11px] font-medium opacity-70">{g.chunks.length}</span>
+                  <span className="text-xs font-medium opacity-70">{g.chunks.length}</span>
                 </motion.button>
               );
             })}
@@ -517,13 +517,12 @@ export default function FeedView({ chunks, all, onSubtask, onDone, menuId, scrol
           <motion.div
             initial={{ scale: 1 }}
             animate={{ scale: drag.over ? 0.9 : 1.02 }}
-            transition={{ type: "spring", stiffness: 420, damping: 26 }}
+            transition={SNAP}
             className="pointer-events-none fixed left-0 top-0 z-[70] bg-paper shadow-[0_28px_48px_8px_rgba(0,0,0,0.8)]"
             style={{ width: drag.w, height: drag.h, x: drag.x - drag.dx, y: drag.y - drag.dy, transformOrigin: `${drag.dx}px ${drag.dy}px` }}
           >
             <Card
               chunk={draggedChunk}
-              index={0}
               first={false}
               group={groupOf(draggedChunk)}
               subtasks={subtasksOf(all, draggedChunk.id)}
@@ -607,7 +606,7 @@ function NameGroup({ naming, onChange, onDone }: { naming: Naming; onChange: (n:
         initial={{ opacity: 0, scale: 0.95, y: -6 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        transition={{ type: "spring", stiffness: 420, damping: 30 }}
+        transition={SNAP}
         onSubmit={(e) => {
           e.preventDefault();
           onDone(naming);
@@ -647,10 +646,8 @@ function NameGroup({ naming, onChange, onDone }: { naming: Naming; onChange: (n:
   );
 }
 
-/** The most a card's content grows to fill a row made tall by its neighbour. */
-const MAX_FILL = 1.5;
-/** …and how much more its title can grow on top of that when there is still room. */
-const MAX_TITLE = 1.6;
+/** The most a card's title grows to fill a row made tall by its neighbour. */
+const MAX_TITLE = 2.4;
 
 type Fillable = { card: HTMLElement; inner: HTMLElement; on: boolean };
 /** Every card in the feed, so all of them are re-fitted together from their normal size. */
@@ -663,10 +660,11 @@ function fitOne({ card, inner }: Fillable) {
   // Measure the content at its own height, not stretched to the card's.
   inner.style.flex = "none";
   const room = card.offsetHeight;
-  const search = (max: number, set: (x: number) => void) => {
-    const fits = (x: number) => (set(x), inner.offsetHeight <= room);
+  // Already about as tall as the row (or alone in it): nothing to fill.
+  if (inner.offsetHeight < room - 24) {
+    const fits = (x: number) => (inner.style.setProperty("--title", String(x)), inner.offsetHeight <= room);
     let lo = 1;
-    let hi = max;
+    let hi = MAX_TITLE;
     if (fits(hi)) lo = hi;
     else
       for (let i = 0; i < 6; i++) {
@@ -674,15 +672,7 @@ function fitOne({ card, inner }: Fillable) {
         if (fits(mid)) lo = mid;
         else hi = mid;
       }
-    lo = Math.floor(lo * 100) / 100;
-    set(lo);
-    return lo;
-  };
-  // Already about as tall as the row (or alone in it): nothing to fill.
-  if (inner.offsetHeight < room - 24) {
-    const z = search(MAX_FILL, (x) => (inner.style.zoom = String(x)));
-    // Still room at full zoom: the title grows more.
-    if (z === MAX_FILL && inner.offsetHeight < room - 24) search(MAX_TITLE, (x) => inner.style.setProperty("--title", String(x)));
+    inner.style.setProperty("--title", String(Math.floor(lo * 100) / 100));
   }
   inner.style.flex = "";
 }
@@ -698,7 +688,6 @@ function refitAll() {
   requestAnimationFrame(() => {
     refitQueued = false;
     for (const f of fillables) {
-      f.inner.style.zoom = "";
       f.inner.style.removeProperty("--title");
     }
     for (const f of fillables) if (f.on && f.card.isConnected) fitOne(f);
@@ -706,8 +695,8 @@ function refitAll() {
 }
 
 /**
- * Grows a card's content (text and all) to use the empty space left when a taller
- * neighbour stretches the row. Only cards with nothing but a title (and tags or a time)
+ * Grows a card's title to use the empty space left when a taller neighbour stretches the
+ * row. The padding and the line of facts keep their size, so they stay on the grid. Only cards with nothing but a title (and tags or a time)
  * grow: one with pictures, a link, a checklist or subtasks keeps its normal size.
  */
 function useFill(key: unknown, on: boolean) {
@@ -728,7 +717,6 @@ function useFill(key: unknown, on: boolean) {
     return () => {
       fillables.delete(f);
       for (const p of parts) watcher?.unobserve(p);
-      inner.style.zoom = "";
       inner.style.removeProperty("--title");
       refitAll();
     };
@@ -738,7 +726,6 @@ function useFill(key: unknown, on: boolean) {
 
 function Card({
   chunk,
-  index,
   first,
   group,
   subtasks,
@@ -748,7 +735,6 @@ function Card({
   onToggleItem,
 }: {
   chunk: Chunk;
-  index: number;
   /** The first card of its group hangs from a heavier rule. */
   first: boolean;
   /** The group it sits in, which colours its outline. */
@@ -776,11 +762,10 @@ function Card({
           onMenu({ clientX: 0, clientY: 0, preventDefault: () => {}, type: "click", currentTarget: e.currentTarget });
         }
       }}
-      initial={{ opacity: 0, y: 20, scale: 0.97 }}
-      animate={{ opacity: chunk.done ? 0.6 : 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ type: "spring", stiffness: 260, damping: 26, delay: Math.min(index, 12) * 0.025 }}
-      whileHover={{ y: -3 }}
+      // The feed already wipes the card in; this only follows it being done or not.
+      initial={false}
+      animate={{ opacity: chunk.done ? 0.6 : 1 }}
+      transition={MOVE}
       // Pressed feedback straight away, well inside the 400 ms people notice (Doherty threshold).
       whileTap={{ scale: 0.985 }}
       onClick={onMenu}
@@ -800,7 +785,7 @@ function Card({
         <MoreHorizontal className="size-4" />
       </button>
       <div ref={contentRef} className="flex flex-1 flex-col p-4 pt-[18px]">
-        <div style={{ fontSize: "calc(var(--title, 1) * 1.3125rem)" }} className={`pr-8 font-semibold leading-[1.12] tracking-[-0.022em] text-ink-100 [overflow-wrap:anywhere] ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
+        <div style={{ fontSize: "calc(var(--title, 1) * 1.25rem)" }} className={`text-balance pr-8 font-semibold leading-[1.12] tracking-[-0.022em] text-ink-100 [overflow-wrap:anywhere] ${chunk.done ? "line-through decoration-ink-400" : ""}`}>{chunk.title ?? chunk.raw}</div>
         {chunk.images.length > 0 && (
           <div className="mt-2.5">
             <CardPictures images={chunk.images} />
@@ -823,7 +808,7 @@ function Card({
                   onKeyDown={(e) => e.stopPropagation()}
                   role="checkbox"
                   aria-checked={it.done}
-                  className="flex w-full items-center gap-2 rounded-md py-0.5 text-left text-sm transition hover:bg-ink-100/[0.04] max-md:min-h-9 max-md:text-[15px]"
+                  className="flex w-full items-center gap-2 rounded-md py-0.5 text-left text-sm transition hover:bg-ink-100/[0.04] max-md:min-h-9 max-md:text-base"
                 >
                   <span className={`grid size-3.5 shrink-0 place-items-center rounded border transition max-md:size-5 ${it.done ? "border-k-task bg-k-task text-ink-950" : "border-ink-600"}`}>
                     {it.done && <Check className="size-2.5 max-md:size-3.5" strokeWidth={3} />}
@@ -841,7 +826,7 @@ function Card({
           </div>
         )}
         {/* One line of facts: group, kind, time. Only a due time is in red. */}
-        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-3 text-[13px] leading-tight text-ink-400">
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-3 text-sm leading-tight tabular-nums text-ink-400">
           {processing ? (
             <span className="text-accent">Sorting…</span>
           ) : (

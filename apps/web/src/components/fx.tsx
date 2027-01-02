@@ -2,6 +2,7 @@
 
 /** Motion helpers: the magnetic pull (adapted from Animate UI), the rubber band and origin-aware menus. */
 
+import { MOVE } from "./motion";
 import { useEffect, useRef } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useSpring, type MotionValue } from "motion/react";
 
@@ -12,8 +13,8 @@ import { animate, motion, useMotionValue, useReducedMotion, useSpring, type Moti
 export function Magnetic({ children, strength = 0.35, range = 40, className = "" }: { children: React.ReactNode; strength?: number; range?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
-  const x = useSpring(0, { stiffness: 260, damping: 18 });
-  const y = useSpring(0, { stiffness: 260, damping: 18 });
+  const x = useSpring(0, MOVE);
+  const y = useSpring(0, MOVE);
   useEffect(() => {
     const el = ref.current;
     if (!el || reduce) return;
@@ -58,7 +59,7 @@ export function useRubberBand(ref: React.RefObject<HTMLElement | null>, axis: "x
     };
     const release = () => {
       pull = 0;
-      spring = animate(offset, 0, { type: "spring", stiffness: 380, damping: 28 });
+      spring = animate(offset, 0, MOVE);
     };
     const atStart = () => (axis === "y" ? el.scrollTop <= 0 : el.scrollLeft <= 0);
     const atEnd = () =>

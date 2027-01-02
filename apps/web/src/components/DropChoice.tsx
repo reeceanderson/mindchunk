@@ -1,5 +1,6 @@
 "use client";
 
+import { SNAP } from "./motion";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
@@ -32,16 +33,16 @@ export default function DropChoice({ x, y, title, options, onDismiss }: { x: num
     <motion.div
       ref={ref}
       // Grows out of the point where the card was dropped (origin-aware).
-      initial={{ opacity: 0, scale: 0.8, filter: "blur(6px)" }}
-      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, scale: 0.9, filter: "blur(4px)" }}
-      transition={{ type: "spring", stiffness: 520, damping: 32 }}
+      initial={{ opacity: 0, scale: 0.8 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.9 }}
+      transition={SNAP}
       style={{ left, top, width: W, transformOrigin: `${x - left}px ${y - top}px` }}
       className="glass-menu fixed z-[70] rounded-2xl p-1.5"
       role="menu"
       aria-label={title}
     >
-      <div className="truncate px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-ink-400">{title}</div>
+      <div className="truncate px-2.5 pb-1 pt-1.5 text-xs font-medium text-ink-400">{title}</div>
       {options.map((o) => (
         <button
           key={o.label}

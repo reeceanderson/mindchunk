@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVE } from "./motion";
 import { memo } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
@@ -30,7 +31,7 @@ export const HubNode = memo(function HubNode({ data }: NodeProps<HubNodeT>) {
       <div className="relative grid size-28 place-items-center rounded-full border-2 border-ink-100 bg-black text-ink-100">
         <div className="text-center">
           <div className="text-base font-bold leading-tight tracking-tight">{data.label}</div>
-          <div className="text-[11px]">{data.count} chunks</div>
+          <div className="text-xs">{data.count} chunks</div>
         </div>
       </div>
     </div>
@@ -42,7 +43,7 @@ export const TagNode = memo(function TagNode({ data }: NodeProps<TagNodeT>) {
     <motion.div
       initial={{ opacity: 0, scale: 0.6 }}
       animate={{ opacity: data.dim ? 0.25 : 1, scale: 1 }}
-      transition={{ type: "spring", stiffness: 260, damping: 22 }}
+      transition={MOVE}
       className="relative"
     >
       <Center />
@@ -51,7 +52,7 @@ export const TagNode = memo(function TagNode({ data }: NodeProps<TagNodeT>) {
         style={{ background: tagColor(data.tag) }}
       >
         {data.tag}
-        <span className="text-[11px] font-medium opacity-70">{data.count}</span>
+        <span className="text-xs font-medium opacity-70">{data.count}</span>
       </div>
     </motion.div>
   );
@@ -68,9 +69,9 @@ export const ChunkNode = memo(function ChunkNode({ data }: NodeProps<ChunkNodeT>
 
   return (
     <motion.div
-      initial={fresh ? { opacity: 0, scale: 0.3, filter: "blur(12px)" } : { opacity: 0, scale: 0.9 }}
-      animate={{ opacity: dim ? 0.18 : chunk.done ? 0.55 : 1, scale: 1, filter: "blur(0px)" }}
-      transition={{ type: "spring", stiffness: 220, damping: 20 }}
+      initial={fresh ? { opacity: 0, scale: 0.3 } : { opacity: 0, scale: 0.9 }}
+      animate={{ opacity: dim ? 0.18 : chunk.done ? 0.55 : 1, scale: 1 }}
+      transition={MOVE}
       style={{ width: CHUNK_W }}
       className="relative"
     >
@@ -89,16 +90,16 @@ export const ChunkNode = memo(function ChunkNode({ data }: NodeProps<ChunkNodeT>
         }`}
         style={selected || carried ? undefined : { borderColor: tagColor(group) }}
       >
-        <div className="mb-1 flex items-center gap-1.5 text-[11px]" style={{ color: meta.color }}>
+        <div className="mb-1 flex items-center gap-1.5 text-xs" style={{ color: meta.color }}>
           {processing ? <Loader2 className="size-3 animate-spin" /> : <Icon className="size-3" />}
           {processing ? <span className="shimmer-text">sorting…</span> : meta.label}
           {chunk.done && <Check className="ml-auto size-3.5 text-k-task" />}
         </div>
-        <div className={`line-clamp-2 text-[13.5px] leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>
+        <div className={`line-clamp-2 text-sm leading-snug text-ink-100 ${chunk.done ? "line-through decoration-ink-400" : ""}`}>
           {chunk.title ?? chunk.raw}
         </div>
         {!processing && (chunk.due_at || chunk.items.length > 0 || chunk.url) && (
-          <div className="mt-1.5 flex items-center gap-2 text-[11.5px] text-ink-400">
+          <div className="mt-1.5 flex items-center gap-2 text-xs text-ink-400">
             {chunk.due_at && (
               <span className={overdue ? "text-rose-300" : ""} title={formatWhen(chunk.due_at)}>
                 {relativeTime(chunk.due_at, now)}

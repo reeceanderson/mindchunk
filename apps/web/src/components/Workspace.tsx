@@ -1,5 +1,6 @@
 "use client";
 
+import { SNAP } from "./motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue } from "motion/react";
 import type { User } from "@/lib/auth";
@@ -287,10 +288,10 @@ export default function Workspace({ user, initialView = "map" }: { user: User; i
           <motion.div
             key={toast.id}
             // Glass toast (after UI Lora's): frosted, with a light sweep across it.
-            initial={{ opacity: 0, y: 14, scale: 0.9, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: 8, scale: 0.95, filter: "blur(4px)" }}
-            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+            initial={{ opacity: 0, y: 14, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.95 }}
+            transition={SNAP}
             className="glass-strong pointer-events-none fixed bottom-28 left-1/2 z-[60] -translate-x-1/2 overflow-hidden rounded-none px-5 py-2.5 text-sm font-medium text-ink-100"
           >
             <span className="relative">{toast.text}</span>

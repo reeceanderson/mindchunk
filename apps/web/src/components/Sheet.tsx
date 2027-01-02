@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVE } from "./motion";
 import { useEffect } from "react";
 import { motion, useDragControls } from "motion/react";
 
@@ -44,7 +45,7 @@ export default function Sheet({
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
-        transition={{ type: "spring", stiffness: 380, damping: 38 }}
+        transition={MOVE}
         drag="y"
         dragListener={false}
         dragControls={drag}

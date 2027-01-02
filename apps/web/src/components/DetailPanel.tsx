@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVE } from "./motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronRight, ImagePlus, Link2, Loader2, Plus, RefreshCw, Trash2, X } from "lucide-react";
@@ -143,7 +144,7 @@ export default function DetailPanel(p: Props) {
           initial={{ opacity: 0, x: 40, scale: 0.98 }}
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: 40, scale: 0.98 }}
-          transition={{ type: "spring", stiffness: 320, damping: 32 }}
+          transition={MOVE}
           className="glass pointer-events-auto absolute right-6 top-20 z-20 flex max-h-[calc(100%-12rem)] w-[360px] flex-col rounded-3xl bg-ink-850!"
         >
           <Body key={`${p.chunk.id}:${p.chunk.title}:${p.chunk.raw}:${p.chunk.description}`} {...p} chunk={p.chunk} phone={false} />
@@ -190,8 +191,8 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
     <>
       <div className={`flex items-center gap-2 p-4 pb-3 ${phone ? "pt-1" : ""}`}>
         <div className="min-w-0 flex-1">
-          <h3 className={`font-semibold tracking-tight ${phone ? "text-lg" : "text-[15px]"}`}>Edit card</h3>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[11px]" style={{ color: meta.color }}>
+          <h3 className={`font-semibold tracking-tight ${phone ? "text-lg" : "text-base"}`}>Edit card</h3>
+          <div className="mt-0.5 flex items-center gap-1.5 text-xs" style={{ color: meta.color }}>
             <meta.icon className="size-3" />
             {processing ? <span className="shimmer-text">sorting…</span> : meta.label}
             <span className="truncate text-ink-600">· {relativeTime(chunk.created_at)} via {chunk.source}</span>
@@ -328,7 +329,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
             type="button"
             onClick={() => setShowRaw((v) => !v)}
             aria-expanded={showRaw}
-            className="flex w-full items-center gap-1.5 text-left text-[11px] font-medium text-ink-400 transition hover:text-ink-200"
+            className="flex w-full items-center gap-1.5 text-left text-xs font-medium text-ink-400 transition hover:text-ink-200"
           >
             <ChevronRight className={`size-3.5 transition ${showRaw ? "rotate-90" : ""}`} />
             What you sent
@@ -346,7 +347,7 @@ function Body({ chunk, chunks, links, onClose, onUpdate, onDelete, onConnect, on
                   placeholder="Nothing (just pictures)"
                   className="mt-2 w-full resize-none rounded-xl border border-ink-700 bg-ink-900/70 p-3 text-sm leading-relaxed text-ink-200 outline-none focus:border-ink-100"
                 />
-                <p className="mt-1 px-1 text-[11px] leading-snug text-ink-600">
+                <p className="mt-1 px-1 text-xs leading-snug text-ink-600">
                   This is what the AI reads. Saving it keeps the title and description you see; press <RefreshCw className="inline size-3" /> below to have the AI sort it again.
                 </p>
               </motion.div>
@@ -656,7 +657,7 @@ function Pictures({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>)
       }}
       className={`rounded-xl transition ${over ? "bg-accent/10 ring-2 ring-accent/60" : ""}`}
     >
-      <h4 className="mb-1.5 text-[11px] font-medium text-ink-400">Pictures</h4>
+      <h4 className="mb-1.5 text-xs font-medium text-ink-400">Pictures</h4>
       <Lightbox urls={urls} start={viewing} onClose={() => setViewing(null)} />
       <input
         ref={fileRef}
@@ -711,7 +712,7 @@ function Pictures({ chunk, save }: { chunk: Chunk; save: (patch: Partial<Chunk>)
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section>
-      <h4 className="mb-1.5 text-[11px] font-medium text-ink-400">{label}</h4>
+      <h4 className="mb-1.5 text-xs font-medium text-ink-400">{label}</h4>
       {children}
     </section>
   );

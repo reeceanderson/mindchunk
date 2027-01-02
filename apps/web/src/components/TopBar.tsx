@@ -1,5 +1,6 @@
 "use client";
 
+import { SNAP } from "./motion";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useTransform, type MotionValue } from "motion/react";
 import { Archive, Bell, Check, ChevronDown, LayoutGrid, Search, Settings, SlidersHorizontal, X } from "lucide-react";
@@ -103,13 +104,13 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
                 key={v}
                 onClick={() => p.onView(v)}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex h-full items-center text-[17px] font-semibold tracking-tight transition-colors ${on ? "text-ink-100" : "text-ink-600 hover:text-ink-100"}`}
+                className={`relative flex h-full items-center text-lg font-semibold tracking-tight transition-colors ${on ? "text-ink-100" : "text-ink-600 hover:text-ink-100"}`}
               >
                 {on && (
                   <motion.span
                     layoutId="view-glass"
                     className="absolute inset-x-0 -bottom-0.5 h-[5px] bg-accent"
-                    transition={{ type: "spring", stiffness: 600, damping: 44 }}
+                    transition={SNAP}
                   />
                 )}
                 {label}
@@ -123,7 +124,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
         {/* Search: an icon that opens into a field. */}
         <motion.div
           layout
-          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+          transition={SNAP}
           className={`flex h-10 items-center overflow-hidden rounded-none transition-colors ${showSearch ? "w-72 border-b-2 border-ink-100 pl-1 pr-0 focus-within:border-ink-100 max-lg:w-56" : "w-10"}`}
         >
           {showSearch ? (
@@ -175,12 +176,12 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
 
         <button onClick={open("soon")} aria-expanded={menu?.which === "soon"} className={iconBtn} aria-label="Coming up" title="Coming up">
           <Bell className="size-[18px]" />
-          {soon > 0 && <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-none bg-accent px-1 text-[10px] font-semibold text-paper">{soon}</span>}
+          {soon > 0 && <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-none bg-accent px-1 text-xs font-semibold text-paper">{soon}</span>}
         </button>
         <button onClick={p.onArchive} className={iconBtn} aria-label={`Archive (${p.archived})`} title="Archive">
           <Archive className="size-[18px]" />
           {p.archived > 0 && (
-            <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-none bg-ink-100 px-1 text-[10px] font-medium text-paper">
+            <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-none bg-ink-100 px-1 text-xs font-medium text-paper">
               {p.archived > 99 ? "99+" : p.archived}
             </span>
           )}
@@ -218,7 +219,7 @@ export default function TopBar({ searchRef, scrollY, ...p }: Props) {
               </div>
             ) : (
               <div className="p-1.5">
-                <div className="px-3 pb-1 pt-2 text-[11px] font-medium text-ink-400">Coming up</div>
+                <div className="px-3 pb-1 pt-2 text-xs font-medium text-ink-400">Coming up</div>
                 {upcoming.length === 0 ? (
                   <p className="px-3 pb-3 pt-1 text-sm text-ink-400">Nothing scheduled. Try “call mum tomorrow at 6pm”.</p>
                 ) : (
@@ -260,10 +261,10 @@ function BarMenu({ menu, onClose, children }: { menu: Menu; onClose: () => void;
       <div className="fixed inset-0 z-40" onPointerDown={onClose} />
       <motion.div
         role="menu"
-        initial={{ opacity: 0, scale: 0.85, filter: "blur(6px)" }}
-        animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-        exit={{ opacity: 0, scale: 0.9, filter: "blur(4px)" }}
-        transition={{ type: "spring", stiffness: 520, damping: 34 }}
+        initial={{ opacity: 0, scale: 0.85 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.9 }}
+        transition={SNAP}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
         style={{ ...style, width: w, transformOrigin: `${menu.x - (style.left as number)}px 0px` }}
         className="glass-menu fixed z-50 max-h-[70vh] overflow-y-auto rounded-2xl"

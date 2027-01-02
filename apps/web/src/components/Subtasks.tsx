@@ -40,7 +40,7 @@ export default function SubtaskList({
   const [text, setText] = useState("");
   const shown = max ? subtasks.slice(0, max) : subtasks;
   const box = size === "lg" ? "size-5" : "size-4";
-  const font = size === "lg" ? "text-[15px]" : size === "sm" ? "text-[13px]" : "text-sm";
+  const font = size === "lg" ? "text-base" : size === "sm" ? "text-sm" : "text-sm";
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
     <div onClick={stop} onKeyDown={stop}>
@@ -150,7 +150,7 @@ export function MiniCards({
           >
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <div className={`line-clamp-2 text-[14px] font-semibold tracking-tight leading-snug ${s.done ? "text-ink-400 line-through" : "text-ink-100"}`}>{title}</div>
+                <div className={`line-clamp-2 text-sm font-semibold tracking-tight leading-snug ${s.done ? "text-ink-400 line-through" : "text-ink-100"}`}>{title}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-xs text-ink-400">
                     <span className="inline-flex items-center gap-1" style={{ color: meta.color }}>
                       <meta.icon className="size-3" />
@@ -232,7 +232,7 @@ export function ParentLine({ parent, onOpen, size = "md" }: { parent: Chunk; onO
         onOpen?.(parent.id, e);
       }}
       disabled={!onOpen}
-      className={`flex max-w-full items-center gap-1 text-ink-400 transition enabled:hover:text-ink-100 ${size === "sm" ? "text-[11px]" : "text-xs"}`}
+      className={`flex max-w-full items-center gap-1 text-ink-400 transition enabled:hover:text-ink-100 ${size === "sm" ? "text-xs" : "text-xs"}`}
     >
       <CornerDownRight className="size-3 shrink-0" />
       <span className="truncate">Subtask of {parent.title ?? parent.raw}</span>

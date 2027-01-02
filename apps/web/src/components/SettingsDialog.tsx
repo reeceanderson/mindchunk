@@ -1,5 +1,6 @@
 "use client";
 
+import { MOVE } from "./motion";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Clock, ExternalLink, GitCommitHorizontal, Loader2, LogOut, Send, ListFilter, X } from "lucide-react";
@@ -68,7 +69,7 @@ export default function SettingsDialog({ open, onClose: close, version }: { open
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 340, damping: 30 }}
+            transition={MOVE}
             className="glass relative w-full max-w-md rounded-3xl p-6"
           >
             <div className="mb-5 flex items-center">
